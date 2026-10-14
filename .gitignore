@@ -1,0 +1,4 @@
+# Local secrets and generated state - never commit
+.env
+*.local
+db/.tmp/
