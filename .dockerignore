@@ -1,0 +1,11 @@
+.git
+**/node_modules
+frontend/dist
+.env
+.env.*
+!.env.example
+.data
+db/.tmp
+test-results
+docs
+sim
