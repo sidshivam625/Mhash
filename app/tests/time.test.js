@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeTime, fmtClock, fmtWhen, agoText, fromZoned, zonedParts, roundDownMs, validTimeZone, startOfLocalDay } from '../features/time.js';
-import { plusCode } from '../public/olc.js';
 
 const REF = Date.parse('2026-10-14T12:00:00Z');
 
@@ -52,8 +51,3 @@ test('normalizeTime never invents a time', () => {
   }
 });
 
-test('plus codes encode offline and match the published reference code', () => {
-  assert.equal(plusCode(37.4220, -122.0841), '849VCWC8+R9');
-  assert.match(plusCode(26.2, 91.7), /^[23456789CFGHJMPQRVWX]{8}\+[23456789CFGHJMPQRVWX]{2}$/);
-  assert.throws(() => plusCode(NaN, 0));
-});

@@ -22,8 +22,8 @@ test('a card goes stale when its first fresh item does, rounded down to the conf
 });
 
 test('only requested places with evidence are chosen, fresh first, capped', () => {
-  const items = [item('a', { state: 'stale' }), item('b'), item('c', { state: 'no_report' }), item('z')];
-  assert.deepEqual(chooseItems(items, { entityKeys: ['a', 'b', 'c'], max: 5 }).map(i => i.entity_key), ['b', 'a']);
+  const items = [item('a', { state: 'stale' }), item('b'), item('c', { state: 'no_report', value: null }), item('u', { state: 'unconfirmed', value: null }), item('z')];
+  assert.deepEqual(chooseItems(items, { entityKeys: ['a', 'b', 'c', 'u'], max: 5 }).map(i => i.entity_key), ['b', 'a']);
   assert.equal(chooseItems(items, { entityKeys: ['a', 'b', 'z'], max: 1 }).length, 1);
 });
 
@@ -34,6 +34,13 @@ test('comparing an old card with the present names what changed', () => {
   assert.equal(r.state, 'changed'); assert.equal(r.changed.length, 2); assert.equal(r.unchanged, 1);
   assert.match(r.headline, /This is our 10:15 IST card\. 2 of 3 items have changed since\./);
   assert.deepEqual(r.changed.map(c => c.kind).sort(), ['changed', 'went_stale']);
+});
+
+test('a temporal change in the live picture is not a dispute, and an old dispute is not new', () => {
+  const card = { code: 'FF-ABCD2345', as_of: new Date(T0).toISOString(), stale_by: null, items: [freeze(item('a', { conflict: { kind: 'possible_state_change', values: [] } })), freeze(item('b', { conflict: { kind: 'disagreement', values: [] } }))] };
+  const live = [item('a', { conflict: { kind: 'possible_state_change', values: [] } }), item('b', { conflict: { kind: 'disagreement', values: [] } })];
+  assert.equal(compareCard(card, live, { tz: 'UTC', nowMs: T0 + 60000 }).state, 'unchanged');
+  assert.equal(compareCard({ ...card, items: [freeze(item('a'))] }, [item('a', { conflict: { kind: 'disagreement', values: [] } })], { tz: 'UTC', nowMs: T0 + 60000 }).changed[0].kind, 'disputed');
 });
 
 test('an unchanged card past its expected stale time still says it should be checked', () => {

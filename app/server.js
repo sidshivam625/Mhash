@@ -1,22 +1,36 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { database, dbError } from './db.js';
 import { Workspace } from './service.js';
 import { HttpError, fail, object, str } from './validation.js';
+import { loadConfig } from './config.js';
+import { createAi } from './ai/index.js';
+import { PublicFeatures } from './features/public.js';
+import { createLiveBridge } from './features/live.js';
+import { askText } from './features/ask.js';
+import { normalizeCode } from './features/cards.js';
+import { createStaticHandler } from './static.js';
 
-const publicDir=new URL('./public/',import.meta.url);
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const secureEqual=(a,b)=>{ const x=Buffer.from(a),y=Buffer.from(b); return x.length===y.length && timingSafeEqual(x,y); };
+const WEB_ROOT=new URL('../frontend/dist/',import.meta.url);
+const PUBLIC_GET=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(public|changes|silence|routes)$/;
+const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumor-check|ask)$/;
 
-export function createApp({workspace,accounts=[],origin,secureCookies=false}) {
-  const sessions=new Map(),limits=new Map();
-  let baseOrigin=origin;
+// First stack frame of an unexpected error, so a 503 in the logs points at a line of code.
+const errorLocation=error=>error?.stack?.split('\n')[1]?.trim()??'';
+
+export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
+  // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
+  const rate={write:40,login:10,read:120,ai:20,...rates};
+  const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot);
+  let baseOrigin=origin,live=null;
+  // Behind a load balancer the socket address is the balancer's. Only trust X-Forwarded-For when told to.
+  const clientIp=req=>(trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
   function limit(req,key,max) {
     const now=Date.now();
     for(const [k,v] of limits) if(v.until<now) limits.delete(k);
-    const id=`${req.socket.remoteAddress}:${key}`,entry=limits.get(id)??{count:0,until:now+60000};
+    const id=`${clientIp(req)}:${key}`,entry=limits.get(id)??{count:0,until:now+60000};
     entry.count++; limits.set(id,entry);
     if(entry.count>max) fail('Too many requests. Try again in a minute.',429);
   }
@@ -26,17 +40,22 @@ export function createApp({workspace,accounts=[],origin,secureCookies=false}) {
     if(!session || session.expires<Date.now()) { if(token)sessions.delete(token); return null; }
     return session.account;
   }
-  async function body(req) {
+  async function body(req,max=300*1024) {
     if(req.headers['content-type']?.split(';')[0]!=='application/json') fail('Use application/json.',415);
     let size=0; const chunks=[];
-    for await(const chunk of req) { size+=chunk.length; if(size>300*1024) fail('Request exceeds 300 KiB.',413); chunks.push(chunk); }
+    for await(const chunk of req) { size+=chunk.length; if(size>max) fail(`Request exceeds ${Math.round(max/1024)} KiB.`,413); chunks.push(chunk); }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail('Invalid JSON.'); }
   }
+  const lang=url=>url.searchParams.get('lang')||undefined;
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Permissions-Policy','microphone=(self), geolocation=(self), camera=()');
+    // Some browsers do not treat 'self' as covering WebSockets, which the voice feature needs, so name this host explicitly.
+    const host=/^[a-z0-9.:[\]-]+$/i.test(req.headers.host??'')?req.headers.host:'';
+    const sockets=host?`ws://${host} wss://${host}`:'';
+    res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${sockets}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
     res.setHeader('Cache-Control','no-store');
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
     try {
@@ -44,11 +63,11 @@ export function createApp({workspace,accounts=[],origin,secureCookies=false}) {
       if(!['GET','POST'].includes(req.method)) fail('Method not allowed.',405);
       if(req.method==='POST') {
         if(req.headers.origin!==baseOrigin) fail('Request origin is not allowed.',403);
-        limit(req,'write',40);
+        limit(req,'write',rate.write);
       }
       if(url.pathname==='/api/session' && req.method==='GET') return send(200,{user:user?{role:user.role,name:user.name,incidents:user.incidents}:null});
       if(url.pathname==='/api/session' && req.method==='POST') {
-        limit(req,'login',10); const input=object(await body(req),['token'],['token']);
+        limit(req,'login',rate.login); const input=object(await body(req),['token'],['token']);
         const token=str(input.token,'Access key',200),account=accounts.find(a=>secureEqual(a.token,token));
         if(!account) fail('Access key not recognized.',401);
         for(const [k,s] of sessions) if(s.expires<Date.now()) sessions.delete(k);
@@ -61,7 +80,43 @@ export function createApp({workspace,accounts=[],origin,secureCookies=false}) {
         const token=(req.headers.cookie??'').split(';').map(v=>v.trim()).find(v=>v.startsWith('ff_session='))?.slice(11);
         sessions.delete(token);res.setHeader('Set-Cookie','ff_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});
       }
-      if(url.pathname==='/api/bootstrap' && req.method==='GET') return send(200,await workspace.bootstrap(user));
+      if(url.pathname==='/api/bootstrap' && req.method==='GET') return send(200,{...await workspace.bootstrap(user),...(features?{features:features.features()}:{})});
+
+      // ---- public features: no sign-in, public incidents only, every one rate-limited ----
+      if(features) {
+        if(url.pathname==='/api/features' && req.method==='GET') return send(200,features.features());
+        const card=url.pathname.match(/^\/api\/cards\/(FF-[A-Za-z0-9]{8})(\/image\.svg)?$/i);
+        if(card && req.method==='GET') {
+          limit(req,'cards-read',rate.read);
+          const code=normalizeCode(card[1]); if(!code) fail('Card not found.',404);
+          if(card[2]) {
+            const svg=await features.cardSvg(code,baseOrigin);
+            res.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','Content-Security-Policy':"default-src 'none'; style-src 'none'; sandbox"});
+            return res.end(svg);
+          }
+          return send(200,await features.card(code,{lang:lang(url)},clientIp(req)));
+        }
+        const pg=url.pathname.match(PUBLIC_GET);
+        if(pg && req.method==='GET') {
+          limit(req,'public-read',rate.read);
+          const [,key,action]=pg,ip=clientIp(req),q=name=>url.searchParams.get(name);
+          if(action==='public') return send(200,await features.view(key));
+          if(action==='changes') return send(200,await features.changes(key,{since:q('since'),places:q('places')?q('places').split(','):undefined,lang:lang(url)},ip));
+          if(action==='silence') return send(200,await features.silence(key,{lang:lang(url)},ip));
+          if(action==='routes') return send(200,await features.route(key,{from:q('from'),to:q('to'),lang:lang(url)},ip));
+        }
+        const pp=url.pathname.match(PUBLIC_POST);
+        if(pp && req.method==='POST') {
+          const [,key,action]=pp,ip=clientIp(req);
+          if(action==='cards') { const input=object(await body(req),['entity_keys','language'],['entity_keys']); return send(201,await features.createCard(key,input,ip,baseOrigin)); }
+          limit(req,'ai',rate.ai);
+          if(action==='explain') return send(200,await features.explain(key,object(await body(req),['entity_key','variable_key','scope_key','lang'],['entity_key','variable_key']),ip));
+          if(action==='brief') return send(200,await features.brief(key,object(await body(req),['places','since','lang'],['places']),ip));
+          if(action==='rumor-check') return send(200,await features.rumorCheck(key,object(await body(req,4.5*1024*1024),['text','image','card_code','lang']),ip));
+          if(action==='ask') { const i=object(await body(req),['question','lang'],['question']); return send(200,await askText({features,ai,cfg,key,question:i.question,lang:i.lang,ip})); }
+        }
+      }
+
       const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks)$/);
       if(match) {
         const [,key,action,job]=match;
@@ -77,32 +132,40 @@ export function createApp({workspace,accounts=[],origin,secureCookies=false}) {
         if(req.method==='POST' && action==='reviews') return send(201,await workspace.review(key,await body(req),user));
         fail('Method not allowed.',405);
       }
-      if(req.method==='GET' && ['/','/app.js','/styles.css'].includes(url.pathname)) {
-        const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-        const extension=name.slice(name.lastIndexOf('.'));res.writeHead(200,{'Content-Type':types[extension]});
-        return res.end(await readFile(new URL(name,publicDir)));
-      }
+      const web=req.method==='GET'?await serveWeb(url.pathname):null;
+      if(web) { res.writeHead(web.status,web.headers); return res.end(web.body); }
       fail('Not found.',404);
     } catch(error) {
-      const clean=error instanceof HttpError?error:dbError(error);
-      if(!(error instanceof HttpError)) console.error('Request failed:',error.code??error.name);
+      const clean=error instanceof HttpError?error:error?.name==='AiUnavailableError'?new HttpError(error.status,error.message):dbError(error);
+      if(!(error instanceof HttpError) && error?.name!=='AiUnavailableError') console.error('Request failed:',error.code??error.name,errorLocation(error));   // where, never what: no request data in logs
       if(!res.headersSent) send(clean.status,{error:clean.message}); else res.end();
     }
   });
-  server.requestTimeout=15000;server.headersTimeout=10000;
+  server.requestTimeout=30000;server.headersTimeout=10000;
+  if(features && ai && cfg && cfg.live.enabled) {
+    live=createLiveBridge({features,ai,cfg,getOrigin:()=>baseOrigin,clientIp});
+    server.on('upgrade',live.handle);
+    server.on('close',()=>live.close());
+  }
   server.on('listening',()=>{baseOrigin??=`http://127.0.0.1:${server.address().port}`;});
   return server;
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const db=database(),port=Number(process.env.PORT??3000);
+  const cfg=loadConfig(),db=database(),port=cfg.port;
   const accounts=JSON.parse(process.env.APP_ACCOUNTS??'[]');
   for(const a of accounts) {
     if(!['analyst','responder'].includes(a.role) || !Array.isArray(a.incidents) || !a.actor_key || typeof a.token!=='string' || a.token.length<24) throw new Error('Invalid APP_ACCOUNTS configuration.');
   }
-  const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data'});
-  const server=createApp({workspace,accounts,origin:process.env.APP_ORIGIN,secureCookies:process.env.APP_SECURE_COOKIES==='true'});
-  server.listen(port,'127.0.0.1',()=>console.log(`FeelFree workspace: http://127.0.0.1:${port}`));
+  // Usage is logged by counts and model names only; prompts and answers are never stored.
+  const onUsage=u=>db.transaction('public',c=>c.query(`INSERT INTO workspace.ai_usage(feature,provider,model,outcome,latency_ms,input_tokens,output_tokens)
+    VALUES($1,$2,$3,$4,$5,$6,$7)`,[u.feature,u.provider,u.model,u.outcome,u.latency_ms,u.input_tokens,u.output_tokens])).catch(()=>{});
+  const ai=createAi(cfg,{onUsage});
+  const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone});
+  const features=new PublicFeatures({workspace,db,cfg,ai});
+  const server=createApp({workspace,features,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy});
+  const host=cfg.host;
+  server.listen(port,host,()=>console.log(`FeelFree workspace: http://${host}:${port}  (AI: ${cfg.ai.provider}, voice: ${cfg.live.enabled?'on':'off'}, routes: ${cfg.routes.provider})`));
   const shutdown=()=>server.close(()=>db.close().then(()=>process.exit(0)));
   process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 }

@@ -1,0 +1,63 @@
+// The person-first view: what changed since you last looked, the places you follow, where you are, routes to
+// shelters, where nobody is reporting, a forwarded-message checker, and Ask. Panels fetch their own data;
+// this page owns only what they share (the public picture, pinned places, and the two dialogs).
+import { useState } from 'react';
+import type { PublicItem } from '@/api/types/public';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { LoadingBlock } from '@/components/ui/LoadingBlock';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Button } from '@/components/ui/Button';
+import { usePinnedPlaces } from '@/hooks/usePinnedPlaces';
+import { usePlaceAlerts } from '@/hooks/usePlaceAlerts';
+import { usePublicView } from '@/hooks/usePublicView';
+import { useReport } from '@/state/ReportContext';
+import { AskPanel } from './AskPanel';
+import { ChangesPanel } from './ChangesPanel';
+import { CheckerPanel } from './CheckerPanel';
+import { ExplainDialog } from './ExplainDialog';
+import { LocationPanel } from './LocationPanel';
+import { MyPlacesPanel } from './MyPlacesPanel';
+import { RoutePanel } from './RoutePanel';
+import { ShareCardDialog } from './ShareCardDialog';
+import { SilencePanel } from './SilencePanel';
+
+export function ForYouPage() {
+  const { openReport } = useReport();
+  const view = usePublicView();
+  const places = usePinnedPlaces(view.data?.features.max_places ?? 20);
+  const { alerts, dismiss } = usePlaceAlerts(view.data, places.pins);
+  const [explaining, setExplaining] = useState<PublicItem | null>(null);
+  const [sharing, setSharing] = useState<string[] | null>(null);
+
+  if (view.error && !view.data) return <ErrorState message={view.error.message} onRetry={view.reload} />;
+  if (!view.data) return <LoadingBlock label="Loading what is known…" />;
+  const data = view.data;
+
+  return (
+    <div className="stack stack--lg">
+      <PageHeader eyebrow="FOR YOU" title="What changed, for you."
+        subtitle="Your places, what is out of date, and what nobody is reporting. Nothing here says anything is safe."
+        actions={<Button variant="primary" onClick={() => openReport()}>Share an observation</Button>} />
+
+      <div className="foryou-grid">
+        <div className="stack stack--lg">
+          <ChangesPanel view={data} pins={places.pins} />
+          <MyPlacesPanel view={data} pins={places.pins} atLimit={places.atLimit} alerts={alerts} onDismissAlerts={dismiss}
+            onPin={places.pin} onUnpin={places.unpin} onExplain={setExplaining} onShare={setSharing} />
+        </div>
+        <div className="stack stack--lg">
+          <LocationPanel view={data} onPin={places.pin} />
+          <RoutePanel />
+          <SilencePanel />
+        </div>
+      </div>
+      <div className="foryou-grid">
+        <CheckerPanel features={data.features} />
+        <AskPanel features={data.features} />
+      </div>
+
+      <ExplainDialog item={explaining} onClose={() => setExplaining(null)} />
+      <ShareCardDialog entityKeys={sharing} onClose={() => setSharing(null)} />
+    </div>
+  );
+}

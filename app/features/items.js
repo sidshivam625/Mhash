@@ -15,10 +15,11 @@ export function displayValue(variable, num, text) {
   if (num === null || num === undefined) return null;
   const n = Math.abs(num) >= 100 ? Math.round(num) : Math.round(num * 100) / 100;
   const unit = variable?.unit_symbol;
-  return unit ? (unit === '%' ? `${n}%` : `${n} ${unit}`) : String(n);
+  if (!unit || unit === '#') return String(n);   // '#' is the symbol for a plain count
+  return unit === '%' ? `${n}%` : `${n} ${unit}`;
 }
 
-export const itemId = (entityKey, variableKey, scopeKey = '') => `${entityKey}|${variableKey}|${scopeKey}`;
+const itemId = (entityKey, variableKey, scopeKey = '') => `${entityKey}|${variableKey}|${scopeKey}`;
 
 const STATE = { recent: 'fresh', stale: 'stale', missing: 'no_report', unconfirmed: 'unconfirmed', unknown_time: 'unknown_time', no_rule: 'no_rule' };
 

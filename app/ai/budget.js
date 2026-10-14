@@ -9,6 +9,17 @@ export class AiUnavailableError extends Error {
   }
 }
 
+// Fixed-window counter per key (address). Used for things that are cheap per call but abusable in bulk.
+export class Window {
+  constructor(max, windowMs, now = Date.now) { this.max = max; this.windowMs = windowMs; this.now = now; this.hits = new Map(); }
+  take(key = '?') {
+    const t = this.now(), e = this.hits.get(key);
+    if (!e || e.until <= t) this.hits.set(key, { count: 1, until: t + this.windowMs });
+    else if (++e.count > this.max) throw Object.assign(new Error('Too many requests. Try again later.'), { status: 429 });
+    if (this.hits.size > 10000) for (const [k, v] of this.hits) if (v.until <= t) this.hits.delete(k);
+  }
+}
+
 export class Budget {
   constructor({ dailyCalls, perIpPerMinute }, now = Date.now) {
     this.dailyCalls = dailyCalls; this.perIp = perIpPerMinute; this.now = now;

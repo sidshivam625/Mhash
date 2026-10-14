@@ -1,37 +1,38 @@
-# Frontend Workspace Rules — SIGNAL
+# Frontend workspace rules — SIGNAL
 
-These rules apply to the `frontend/` directory and everything under it.
+These rules apply to `frontend/` and everything under it.
 
-## Project context
-- This is the frontend for SIGNAL, a Disaster Information Trust System.
-- It helps users understand the status of disaster-related evidence: what was reported, where and when, which source produced it, whether it is ageing or contested, and what needs verification.
-- This is an evidence-assessment product, not a claim that the app itself predicts disasters with certainty.
+## What this is
+The frontend for SIGNAL, a disaster information trust system. It shows how old evidence is, where sources disagree and
+where nobody is reporting. It is an evidence-assessment product. It never says a place, road or route is safe, and it
+does not predict disasters.
 
-## Non-negotiable role rules
-- General user: Situation Overview, Official Updates & Area Status, and Followed Incidents. Do NOT implement public report submission in the current scope; that is deferred future work.
-- Analyst: Analysis Overview, Evidence Explorer, Verification Queue, Replay & Model Evaluation, and Source Health / Provenance.
-- First-Hand Responder: all Analyst capabilities PLUS My Field Tasks, Submit Observation, and My Submissions.
-- A UI role switcher is only a development/demo aid. It is not real authentication or authorization. Never describe frontend route guards as a security boundary.
+## Roles (the server is the authority)
+- **Public** (no sign-in): For you, Situation overview, Reports by source, Area status, Followed incidents, and the
+  "share an observation" dialog (observations wait for review).
+- **Analyst** (access key): the above plus Analysis overview, Evidence explorer, Review queue, Historical replay,
+  Source health, Import desk.
+- **First-hand responder** (access key): For you, Situation overview, Evidence explorer, My field tasks, Submit
+  observation, My submissions. Responders do **not** get the analyst-only screens, because the server refuses those
+  endpoints to them. If the backend's permissions change, change `src/app/navigation.ts` to match.
+- Roles come from the server's session. Never describe a hidden menu item or route guard as a security boundary.
 
-## Development rules
-- Inspect the existing repository and this documentation before coding. Preserve existing conventions and do not modify backend/model folders.
-- Only create or modify files inside `frontend/`, unless the user explicitly approves otherwise.
-- Prefer React + TypeScript + Vite if no frontend app already exists. Reuse an existing stack if one is already configured; do not replace it just to match a preference.
-- Build in small increments. First report the plan and proposed file structure; then implement a runnable app; then verify it.
-- Keep pages, reusable components, data types, service/API client, and mock data separate.
-- Use typed API interfaces and a mock-data adapter so backend integration can replace mocks without rewriting UI components.
-- Do not invent live data, live notifications, real map feeds, successful uploads, or backend capabilities. Label all demo data and simulated actions clearly.
-- Keep design tokens centralised. Visual styling is provisional and should be easy to change later.
-- Make layout responsive, keyboard-accessible, and readable; never rely on colour alone to communicate status.
-- Include loading, empty, stale/offline, error, pending-review, and success states where relevant.
-- Do not put secrets, service-role keys, private API keys, or backend credentials in frontend code or `VITE_*` variables. Anything shipped to a browser is public.
-- Do not implement client-side permissions as a substitute for backend authorization. Never assume a hidden button protects an endpoint.
-- Avoid dangerous HTML injection. Treat observations, source text, and user-provided content as untrusted.
-- Never make destructive changes, install new dependencies, or refactor unrelated code without explaining why. Ask before breaking or changing existing contracts.
-- Do not silently change the approved role matrix or introduce public report submission.
+## Rules
+- Work inside `frontend/`. The API contract lives in `../app`; do not change it from here without saying so.
+- Every request goes through `src/api/http.ts`. Types for server responses live in `src/api/types/`. There are no mock
+  adapters: do not invent data, live notifications, map feeds or successful uploads.
+- Keep timestamp semantics apart: `observed_end` (when it was true), received time, and the cutoff the view was built
+  at. A replay never shows what arrived or was reviewed after its cutoff.
+- Unknown stays unknown: no guessed times, no "all clear", no colour-only status. Status is text plus an icon.
+- Styling uses the tokens in `src/styles/tokens.css` through CSS classes. The server's CSP forbids inline `<style>`,
+  external fonts and external scripts. Computed positions may use the `style` prop.
+- Never put secrets in `VITE_*` variables or in code; anything shipped to a browser is public. The app holds no keys.
+- Treat everything from the server as untrusted text: render it as text, never as HTML.
+- Pure logic goes in `src/lib/` with a test. Components stay small; one screen = one file plus shared pieces.
+- Include loading, empty, error, stale/offline, pending-review and success states where relevant. Keep it keyboard
+  accessible and usable at phone width.
+- Do not add dependencies without saying why.
 
-## Verification requirements
-- Run the relevant lint, type-check, test, and build commands that the repository actually defines.
-- Use browser preview to inspect each role at desktop and narrow/mobile widths when available.
-- Test navigation, role preview, keyboard focus, forms, error/empty/loading states, and no-report-form public experience.
-- Summarise files changed, commands run, results, known gaps, and any backend contracts still needed.
+## Verification
+Run `npm run test` and `npm run build` (type-check + build). For anything visible, open it in a browser at desktop and
+narrow widths and exercise each role. Report what was run, what passed, and what was not checked.

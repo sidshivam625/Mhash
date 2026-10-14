@@ -10,8 +10,9 @@ export function database(env = process.env) {
     pools[kind] = new pg.Pool({ connectionString:env[key], max:5, connectionTimeoutMillis:5000, statement_timeout:10000 });
   }
   return {
+    // 'public' is the public-facing API role (cards, usage log). It shares the ft_api connection with 'review'.
     async transaction(kind, action) {
-      const client = await pools[kind].connect();
+      const client = await pools[kind === 'public' ? 'review' : kind].connect();
       try {
         await client.query('BEGIN');
         await client.query("SET LOCAL statement_timeout = '10s'");

@@ -32,7 +32,7 @@ Please follow these guidelines throughout the Bug Bounty event.
 The ingestion and exploration application is now in `app/`. See
 [application setup and implementation boundaries](docs/application.md) for local startup, role-specific
 flows, CSV imports, field drafts, API contracts and validation commands. After provisioning, run
-`npm.cmd start` and open [the local workspace](http://127.0.0.1:3000).
+`npm.cmd run web:build`, `npm.cmd start` and open [the local workspace](http://127.0.0.1:3000).
 
 | Read | For |
 |---|---|
@@ -41,6 +41,9 @@ flows, CSV imports, field drafts, API contracts and validation commands. After p
 | [docs/database/source-reconciliation.md](docs/database/source-reconciliation.md) | Conflicts and gaps found across the handoff documents, and the decisions taken |
 | [docs/database/schema-reference.md](docs/database/schema-reference.md) | Every table, column and query function (generated from the live database) |
 | [docs/simulation.md](docs/simulation.md) | Synthetic world generator: wildfire (US), tsunami (Japan), flood (India) with hidden ground truth, six source types and density presets |
+| [docs/public-features.md](docs/public-features.md) | The public features (share cards, changes, my places, routes, silence, message check, Ask/voice) and what they refuse to do |
+| [docs/gcp-setup.md](docs/gcp-setup.md) | Connecting Google Cloud: Vertex AI, models, voice, routes, deployment (CLI commands) |
+| [frontend/README.md](frontend/README.md) | The React frontend: run, layout, conventions |
 | [docs/feature-register.md](docs/feature-register.md) | What exists, what is tested, what is only designed, and the checks actually run |
 | [docs/handoff/](docs/handoff/) | Master handoff, predictive/schema review, kickoff prompt |
 | [plan.md](plan.md) | Research design and 36-hour build guide (v2.1; schema names corrected) |

@@ -4,10 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { one } from './db.js';
 import { fail, str, hash, instant, observation, mapCsv, object } from './validation.js';
 
-const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
+export const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
 const accepted = c => ['accepted','not_required'].includes(c.review_state);
 export class Workspace {
-  constructor(db, { dataDir = '.data' } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); }
+  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC' } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; }
+  // Presentation settings for an incident. A missing row means "use the deployment defaults".
+  async settings(c, incident) {
+    const row = await one(c,'SELECT time_zone, default_language, silence_factor FROM workspace.incident_settings WHERE incident_id=$1',[incident.incident_id]);
+    return { time_zone: row?.time_zone ?? this.defaultTimeZone, default_language: row?.default_language ?? 'en', silence_factor: row?.silence_factor ?? null };
+  }
   async incident(c, key, user) {
     const i = await one(c,'SELECT * FROM core.incidents WHERE incident_key=$1',[key]);
     if (!i || (i.visibility !== 'public' && !user?.incidents.includes(key))) fail('Incident not found.',404);
@@ -129,7 +134,7 @@ export class Workspace {
           verified_origins:latest.verified_origin_count,rule:rule ?? null,evidence_count:claims.length,
           expired:!!current?.expires_at && current.expires_at<=cutoff});
       }
-      return {incident:{incident_key:key,name:incident.name,data_mode:incident.data_mode},cutoff,cards,entities,submission_fields,channels,replay_range,evidence,truncated:truncated||groups.size>100,
+      return {incident:{incident_key:key,name:incident.name,data_mode:incident.data_mode},cutoff,time_zone:(await this.settings(c,incident)).time_zone,cards,entities,submission_fields,channels,replay_range,evidence,truncated:truncated||groups.size>100,
         coverage:{tracked_properties:assets.length,complete_inventory:assets.length>0},model_status:'not_connected'};
     }
   }

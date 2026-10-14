@@ -10,7 +10,7 @@ function dtf(tz) {
 export function validTimeZone(tz) { try { dtf(tz); return true; } catch { return false; } }
 
 // local wall clock minus UTC, in ms, for an instant
-export function zoneOffsetMs(ms, tz) {
+function zoneOffsetMs(ms, tz) {
   const p = Object.fromEntries(dtf(tz).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
 }
@@ -52,7 +52,7 @@ export const roundDownMs = (ms, minutes) => Math.floor(ms / (minutes * MIN)) * m
 const iso = ms => new Date(ms).toISOString();
 const result = (start, end, quality, basis, matched, dateAssumed = false) =>
   ({ quality, basis, matched, date_assumed: dateAssumed, start: start === null ? null : start, end: end === null ? null : end, start_iso: start === null ? null : iso(start), end_iso: end === null ? null : iso(end) });
-export const UNKNOWN_TIME = Object.freeze(result(null, null, 'unknown', 'none', ''));
+const UNKNOWN_TIME = Object.freeze(result(null, null, 'unknown', 'none', ''));
 
 // Turn a phrase into an interval relative to a reference time, in the incident's time zone.
 // English phrases and numeric clock times only; anything else is "unknown", never a guess.

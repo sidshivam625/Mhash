@@ -34,7 +34,7 @@ export function createAi(cfg, { provider, now = Date.now, onUsage = () => {} } =
     allowsUserContent: external && cfg.ai.sendUserContent,
     modelFor,
     budget,
-    json: ({ task = 'extract', system, prompt, schema, ip, feature }) => run('json', task, ip, feature, model => impl.json({ model, system, prompt, schema })),
+    json: ({ task = 'extract', system, prompt, schema, image, ip, feature }) => run('json', task, ip, feature, model => impl.json({ model, system, prompt, schema, image })),
     text: ({ task = 'explain', system, prompt, ip, feature }) => run('text', task, ip, feature, model => impl.text({ model, system, prompt })),
     tools: ({ task = 'ask', system, prompt, tools, execute, ip, feature, maxRounds }) => run('tools', task, ip, feature, model => impl.tools({ model, system, prompt, tools, execute, maxRounds })),
     // Machine translation of text we already validated. Without a model the text is returned untranslated and

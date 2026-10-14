@@ -27,7 +27,7 @@ export async function loadActivity(c, { incidentId, mode, cutoff }) {
       SELECT *, row_number() OVER (PARTITION BY entity_key,variable_key,scope_key ORDER BY observed_end DESC) AS rn FROM k)
     SELECT entity_key, variable_key, scope_key,
            (array_agg(observed_end ORDER BY observed_end DESC) FILTER (WHERE rn<=12)) AS times,
-           array_agg(DISTINCT dataset_key) AS datasets
+           array_agg(DISTINCT dataset_key::text) AS datasets   -- cast: node-pg returns arrays of domain types as a raw string
     FROM ranked GROUP BY entity_key, variable_key, scope_key`, [mode, incidentId, cutoff])).rows;
   const feeds = (await c.query(`${base}, ranked AS (
       SELECT *, row_number() OVER (PARTITION BY dataset_key ORDER BY received_at DESC) AS rn FROM k)
@@ -38,7 +38,7 @@ export async function loadActivity(c, { incidentId, mode, cutoff }) {
   return { items, feeds, health: new Map(health.map(h => [h.dataset_key, h.health])) };
 }
 
-export function feedStatus(feed, health, { cutoffMs, factor, defaultSeconds }) {
+function feedStatus(feed, health, { cutoffMs, factor, defaultSeconds }) {
   const last = feed.received?.length ? Date.parse(feed.received[0]) : null;
   const gap = medianGapSeconds(feed.received ?? []) ?? feed.cadence_seconds ?? null;
   const limit = Math.max(600, factor * (gap ?? defaultSeconds / factor)) * 1000;

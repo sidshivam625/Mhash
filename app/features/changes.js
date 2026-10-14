@@ -29,7 +29,7 @@ export function diffItems(before, after, { tz = 'UTC', nowMs, numericMinPct = 2 
       add('expired', `${now.name}: the ${now.variable_name} report has expired (${now.value}, ${when(now)}). It no longer applies.`);
     } else if (now.state === 'stale' && was?.state === 'fresh') {
       add('went_stale', `${now.name}: ${now.variable_name} still reads ${now.value} but the report is now ${agoText(now.age_seconds)} old, past its freshness limit. Nothing newer has arrived.`);
-    } else if (now.conflict && !was?.conflict) {
+    } else if (now.conflict?.kind === 'disagreement' && was?.conflict?.kind !== 'disagreement') {
       add('conflict', `${now.name}: sources now disagree about ${now.variable_name}.`);
     } else if (present(now) && present(was) && now.claim_id !== was.claim_id && now.observed_end > was.observed_end) {
       add('reconfirmed', `${now.name}: ${now.variable_name} ${now.value} was reported again (${when(now)}).`);

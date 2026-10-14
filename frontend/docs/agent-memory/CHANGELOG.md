@@ -46,3 +46,9 @@ All significant changes, milestones, and architectural updates will be documente
 - **Verification & Testing:**
   - Verified production build: `npm run build` completed with zero TypeScript errors or warnings.
   - Executed automated browser walkthrough (`browser_subagent`): Verified view transitions, interactive role preview switcher, drawer inspection, replay slider, and observation submission flow.
+
+## [2026-10-15] — Rebuilt on the real API
+- Removed mock services/fixtures, the demo role switcher and the prototype pages; kept design tokens and the theme.
+- Added `src/api` (typed client), `src/state`, `src/hooks`, `src/lib` (tested pure logic), shared UI, role-aware navigation and routes.
+- Added the public "For you" feature set, share-card landing page, and responder/analyst screens backed by the API.
+- Replaced external Google Fonts with the system font stack (the server's CSP blocks external fonts).

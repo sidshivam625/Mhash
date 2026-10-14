@@ -58,12 +58,13 @@ export function createGoogleProvider(cfg, { client = makeClient(cfg), sleep } = 
     return { res, latency_ms: Date.now() - started };
   }
   const usageOf = res => ({ input_tokens: res.usageMetadata?.promptTokenCount ?? null, output_tokens: res.usageMetadata?.candidatesTokenCount ?? null });
-  const user = text => [{ role: 'user', parts: [{ text }] }];
+  // An image (screenshot) travels inline; it is never stored by us.
+  const user = (text, image) => [{ role: 'user', parts: [{ text }, ...(image ? [{ inlineData: { mimeType: image.mime, data: image.data } }] : [])] }];
 
   return {
     name: cfg.ai.provider,
-    async json({ model, system, prompt, schema }) {
-      const { res, latency_ms } = await generate({ model, system, contents: user(prompt), schema });
+    async json({ model, system, prompt, schema, image }) {
+      const { res, latency_ms } = await generate({ model, system, contents: user(prompt, image), schema });
       let value;
       try { value = JSON.parse(res.text ?? ''); } catch { throw new AiUnavailableError('bad_output', 'The AI returned something unreadable.'); }
       return { value, latency_ms, ...usageOf(res) };

@@ -6,7 +6,7 @@ import { randomInt, createHash } from 'node:crypto';
 import qrcode from 'qrcode-generator';
 import { fmtWhen, fmtClock, roundDownMs, MIN } from './time.js';
 
-export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_PATTERN = /^FF-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/;
 export const makeCode = () => `FF-${Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')}`;
 // Tolerates what people type or an OCR returns: lower case, spaces, a missing dash. The alphabet has no 0/O/1/I/L,
@@ -32,14 +32,16 @@ const T = (lang, key, time = '') => (STRINGS[lang] ?? STRINGS.en)[key].replace('
 export function chooseItems(items, { entityKeys, max }) {
   const wanted = new Set(entityKeys);
   const rank = { fresh: 0, stale: 1, unconfirmed: 2, unknown_time: 3, no_rule: 4, no_report: 9 };
-  return items.filter(i => wanted.has(i.entity_key) && i.state !== 'no_report')
+  // Only items with something to say: a place with nothing reported, or only unreviewed reports, has no value to print.
+  return items.filter(i => wanted.has(i.entity_key) && i.value !== null)
     .sort((a, b) => (rank[a.state] ?? 5) - (rank[b.state] ?? 5) || a.name.localeCompare(b.name))
     .slice(0, max);
 }
 export const freeze = item => ({
   id: item.id, entity_key: item.entity_key, name: item.name, variable_key: item.variable_key, variable_name: item.variable_name,
   value: item.value, raw_value: item.raw_value, state: item.state, claim_id: item.claim_id, observed_end: item.observed_end,
-  limit_seconds: item.limit_seconds, stale_at: item.stale_at, source: item.source
+  limit_seconds: item.limit_seconds, stale_at: item.stale_at, source: item.source,
+  disputed: item.conflict?.kind === 'disagreement'
 });
 // The card as a whole goes stale when its first still-fresh item does. Rounded DOWN (earlier is the cautious
 // error) and never before the card's own as-of time.
@@ -64,7 +66,7 @@ export function compareCard(card, liveItems, { tz, nowMs }) {
       text: `${was.name}: ${was.variable_name} was ${was.value}, now ${now.value} (${when(Date.parse(now.observed_end))}).` });
     else if (now.expired) changed.push({ id: was.id, name: was.name, kind: 'expired', text: `${was.name}: the ${was.variable_name} report has expired.` });
     else if (was.state === 'fresh' && now.state === 'stale') changed.push({ id: was.id, name: was.name, kind: 'went_stale', text: `${was.name}: ${was.variable_name} ${was.value} has passed its freshness limit; nothing newer has arrived.` });
-    else if (now.conflict) changed.push({ id: was.id, name: was.name, kind: 'disputed', text: `${was.name}: sources now disagree about ${was.variable_name}.` });
+    else if (now.conflict?.kind === 'disagreement' && !was.disputed) changed.push({ id: was.id, name: was.name, kind: 'disputed', text: `${was.name}: sources now disagree about ${was.variable_name}.` });
     else unchanged++;
   }
   const asOfMs = Date.parse(card.as_of), staleMs = card.stale_by ? Date.parse(card.stale_by) : null;
@@ -97,7 +99,7 @@ function wrap(text, maxUnits) {
   if (line.trim()) lines.push(line.trim());
   return lines;
 }
-export function qrPath(url, cell = 4) {
+function qrPath(url, cell = 4) {
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   const n = qr.getModuleCount(); let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c * cell} ${r * cell}h${cell}v${cell}h-${cell}z`;

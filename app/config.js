@@ -52,6 +52,10 @@ export function loadConfig(env = process.env) {
   if (provider === 'gemini_api' && !ai.apiKey) throw new Error('AI_PROVIDER=gemini_api needs GEMINI_API_KEY.');
   return {
     port: num(env, 'PORT', 3000, 1, 65535),
+    // 127.0.0.1 locally. Containers must listen on 0.0.0.0 (set HOST) to be reachable.
+    host: env.HOST || '127.0.0.1',
+    // Only when running behind a load balancer you control (Cloud Run, a GCP load balancer): use X-Forwarded-For for rate limits.
+    trustProxy: bool(env.TRUST_PROXY, false),
     baseUrl: env.PUBLIC_BASE_URL || '',
     timeZone: env.DEFAULT_TIME_ZONE || 'UTC',
     languages: list(env.PUBLIC_LANGUAGES, ['en', 'hi', 'kn', 'ja']),
