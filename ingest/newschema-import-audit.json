@@ -1,0 +1,126 @@
+{
+  "report_version": "newschema-import-audit-v1",
+  "generated_at_utc": "2026-10-14T18:28:41.513467+00:00",
+  "mode": "committed",
+  "rows": {
+    "source": 197537,
+    "accepted": 197537,
+    "rejected": 0,
+    "duplicates_within_inputs": 0
+  },
+  "database": {
+    "records_inserted": 197537,
+    "records_skipped": 0,
+    "claims_inserted": 0,
+    "missing_dataset_registrations": [],
+    "created_dataset_registrations": [
+      "harvey-hwms-20180322",
+      "harvey-peaks-20180322",
+      "harvey-streamflow-usgs-timeseries",
+      "ics209",
+      "imsr-incident-informations",
+      "sensor-data-20180322"
+    ],
+    "unverified_registrations_planned": [],
+    "transaction_status": "committed"
+  },
+  "files": [
+    {
+      "file": "Harvey_HWMs_20180322_newschema.csv",
+      "sha256": "c80670cff126ac67e1742dc44bc88c0acddc8c99ddca07c093dc660e3ded372a",
+      "byte_size": 7195483,
+      "source_rows": 2123,
+      "accepted_rows": 2123,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "harvey-hwms-20180322"
+      ],
+      "source_manifest": {
+        "Harvey_HWMs_20180322.csv": "b62b46631113ba4200f4119e393870aea1e35ae2d4fc580b641262cbeac5c3c2"
+      }
+    },
+    {
+      "file": "Harvey_Peaks_20180322_newschema.csv",
+      "sha256": "1513ead0cde9a80b6ba1f0c6ba861cf3623a061179786800af8e728c38d50c79",
+      "byte_size": 3114642,
+      "source_rows": 1258,
+      "accepted_rows": 1258,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "harvey-peaks-20180322"
+      ],
+      "source_manifest": {
+        "Harvey_Peaks_20180322.csv": "4c74f47b890803b9309e2db0057747c77e7cac4210b0302edbedd9a43f60fb74"
+      }
+    },
+    {
+      "file": "harvey_streamflow_usgs_timeseries_newschema.csv",
+      "sha256": "a8ade64cc5b1d94c491da657831b08f480d1604bc676be30b027d49c2a3f50fc",
+      "byte_size": 1390603,
+      "source_rows": 924,
+      "accepted_rows": 924,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "harvey-streamflow-usgs-timeseries"
+      ],
+      "source_manifest": {
+        "harvey_streamflow_usgs_timeseries.csv": "06955b47855160e84b50cd9204598477fbc7a9dbaf7c0440600acbbecac4b62f"
+      }
+    },
+    {
+      "file": "ICS_with_missing_newschema.csv",
+      "sha256": "1a51c919635b90ebf92c419d17aa5d011d8137748fae0461ddb322e87773b30c",
+      "byte_size": 1467711818,
+      "source_rows": 187115,
+      "accepted_rows": 187115,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "ics209"
+      ],
+      "source_manifest": {
+        "ICS_with_missing.csv": "cf3544c123713f486f18083278d938bbb877f766fb102c7bc637497d7ef33948"
+      }
+    },
+    {
+      "file": "IMSR_INCIDENT_INFORMATIONS_newschema.csv",
+      "sha256": "480c95bea8c70a32f83c159851a9df73ac9720b9a828c6a49115e800fbfd853d",
+      "byte_size": 6121414,
+      "source_rows": 3243,
+      "accepted_rows": 3243,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "imsr-incident-informations"
+      ],
+      "source_manifest": {
+        "IMSR_INCIDENT_INFORMATIONS.csv": "cd283f435e9e1ae204ca04eb1205f9ef26aec85d79239df745af49ffc3f619be"
+      }
+    },
+    {
+      "file": "Sensor_Data_20180322_newschema.csv",
+      "sha256": "27b9313dec5d273e7762471faaacf3c0d24c546573ddb64902c6c0c3cdae650d",
+      "byte_size": 5904967,
+      "source_rows": 2874,
+      "accepted_rows": 2874,
+      "rejected_rows": 0,
+      "duplicates": 0,
+      "rejection_reasons": {},
+      "dataset_keys": [
+        "sensor-data-20180322"
+      ],
+      "source_manifest": {
+        "Sensor_Data_20180322.csv": "5017580915205dd507491a7c15dad42beee388cedaf3355895eb0d2c4edd8a63"
+      }
+    }
+  ],
+  "errors": []
+}
