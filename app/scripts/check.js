@@ -10,4 +10,4 @@ async function check(dir) {
     }
   }
 }
-await check('app'); console.log('JavaScript syntax checks passed.');
+await check('app'); await check('sim'); console.log('JavaScript syntax checks passed.');

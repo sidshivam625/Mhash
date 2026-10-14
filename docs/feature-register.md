@@ -57,6 +57,18 @@ that security review was deferred at your request and should be done before rely
 | Row-level security by incident visibility | designed | `incidents.visibility` exists, not enforced by the DB |
 | Audit log | implemented | append-only table; application claim-review actions now write actor-attributed audit entries |
 
+### Synthetic world generator (`sim/`)
+
+| Feature | Status | Scope / honest note |
+|---|---|---|
+| Wildfire (US), tsunami (Japan), flood (India) world models with hidden ground truth | tested | 11 unit tests; plausible dynamics, simplified physics; fictional places |
+| Six source types (official, facility, report numbers, report text, citizen, news/social) with delay, error, copies, outages | tested | structured and unstructured, official and unofficial |
+| Density presets (rich, sparse_structured, sparse_unstructured, degraded) | tested | different amounts of data are parameters, not edited rows |
+| Loader into the evidence tables (records, claims, origins, links, reviews at scenario time) | tested | disposable database, then 12 runs in the dev database; read back by the existing app |
+| Picture-accuracy scoring against the hidden truth (`sim/picture_accuracy.sql`) | implemented | measures the simulator's assumptions, not real-world accuracy |
+| Hazard-aware freshness thresholds | designed | thresholds are shared across hazards today, so rich tsunami runs look mostly stale |
+| Real text extraction for free-text sources | designed | unstructured claims are generated with their passage, flagged `simulated_extraction` |
+
 ### Predictive demonstration (DART 21418)
 
 | Feature | Status | Note |
