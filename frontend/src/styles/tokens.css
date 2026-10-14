@@ -1,0 +1,136 @@
+/* ==========================================================================
+   SIGNAL Design Tokens
+   Centralized CSS variables for quick rebranding and theme consistency.
+   Reference: docs/DESIGN_GUIDELINES.md
+   ========================================================================== */
+
+:root {
+  /* Surface & Base Colors */
+  --color-bg-app: #f4f7fb;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-subtle: #f8fafc;
+  --color-bg-surface-muted: #eef3f8;
+  --color-border: #e2e8f0;
+  --color-border-subtle: #edf2f7;
+  --color-border-strong: #cbd5e1;
+
+  /* Brand / Deep Operational Navy */
+  --color-navy-950: #061526;
+  --color-navy-900: #0c2340;
+  --color-navy-800: #133358;
+  --color-navy-700: #1b4573;
+  --color-navy-600: #235994;
+
+  /* Typography Colors */
+  --color-text-primary: #112237;
+  --color-text-secondary: #4a5d73;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-text-inverse-muted: #94a3b8;
+
+  /* Accent & Interactive */
+  --color-accent-blue: #1d6fa5;
+  --color-accent-blue-hover: #155783;
+  --color-accent-blue-subtle: #e8f3fc;
+  --color-accent-blue-border: #bfdbfe;
+
+  --color-accent-teal: #14766f;
+  --color-accent-teal-subtle: #e4f7f4;
+  --color-accent-teal-border: #99f6e4;
+
+  /* Semantic Status Tokens (Text + Icon + Background) */
+  /* 1. Supported / Verified */
+  --status-supported-bg: #e6f7f3;
+  --status-supported-text: #0e625c;
+  --status-supported-border: #b2ebd9;
+
+  /* 2. Ageing / Needs Reconfirmation */
+  --status-ageing-bg: #fff6e5;
+  --status-ageing-text: #8c5306;
+  --status-ageing-border: #fde2b0;
+
+  /* 3. Contested / Conflicting Claims */
+  --status-contested-bg: #feecee;
+  --status-contested-text: #a12a34;
+  --status-contested-border: #fecdd3;
+
+  /* 4. Unknown / Insufficient Data */
+  --status-unknown-bg: #f1f5f9;
+  --status-unknown-text: #475569;
+  --status-unknown-border: #cbd5e1;
+
+  /* 5. Delayed / Overdue */
+  --status-delayed-bg: #fef3c7;
+  --status-delayed-text: #92400e;
+  --status-delayed-border: #fde68a;
+
+  /* 6. Pending Review / Field Submission */
+  --status-pending-bg: #eff6ff;
+  --status-pending-text: #1e40af;
+  --status-pending-border: #bfdbfe;
+
+  /* 7. Replay Mode Indicator */
+  --status-replay-bg: #f3e8ff;
+  --status-replay-text: #6b21a8;
+  --status-replay-border: #d8b4fe;
+
+  /* Typography Scale */
+  --font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --font-size-xs: 0.6875rem; /* 11px */
+  --font-size-sm: 0.8125rem; /* 13px */
+  --font-size-base: 0.875rem; /* 14px */
+  --font-size-md: 1rem;       /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.375rem;   /* 22px */
+  --font-size-2xl: 1.75rem;   /* 28px */
+  --font-size-3xl: 2.25rem;   /* 36px */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 800;
+
+  --line-height-tight: 1.2;
+  --line-height-base: 1.5;
+  --line-height-relaxed: 1.65;
+
+  /* Spacing Scale */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 9999px;
+
+  /* Elevations & Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 5px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --shadow-xl: 0 20px 45px rgba(15, 23, 42, 0.2);
+
+  /* Layout Dimensions */
+  --header-height: 70px;
+  --sidebar-width: 260px;
+  --content-max-width: 1600px;
+  --drawer-width: 440px;
+
+  /* Transitions */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
