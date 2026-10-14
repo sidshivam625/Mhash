@@ -58,6 +58,14 @@ export class Workspace {
     if(supplied) this.permitted(user,key,['analyst']);
     return this.db.transaction('read',async c => {
       const incident = await this.incident(c,key,user), cutoff = await this.cutoff(c,supplied);
+      return this.snapshot(c,incident,cutoff,user);
+    });
+  }
+  // The state of an incident as it was KNOWN at `cutoff`. Every public feature (changes, cards, routes, silence)
+  // is built on this one function so they cannot disagree about what is fresh.
+  async snapshot(c, incident, cutoff, user) {
+    const key = incident.incident_key;
+    {
       const {rows:evidence,truncated} = await this.evidence(c,incident,cutoff);
       const assets = (await c.query(`SELECT e.entity_key,e.name,e.entity_type,ST_AsGeoJSON(e.geom)::json AS geometry,
         m.variable_key FROM analysis.coverage_inventories i JOIN analysis.inventory_members m USING(inventory_id)
@@ -123,7 +131,7 @@ export class Workspace {
       }
       return {incident:{incident_key:key,name:incident.name,data_mode:incident.data_mode},cutoff,cards,entities,submission_fields,channels,replay_range,evidence,truncated:truncated||groups.size>100,
         coverage:{tracked_properties:assets.length,complete_inventory:assets.length>0},model_status:'not_connected'};
-    });
+    }
   }
   async channel(c, incident, channel) {
     const d=await one(c,`SELECT d.* FROM workspace.incident_channels w JOIN core.datasets d USING(dataset_id)
