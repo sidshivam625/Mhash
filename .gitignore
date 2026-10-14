@@ -5,3 +5,8 @@ db/.tmp/
 *.csv
 *.audit.json
 Harvey_and_ICS.zip
+node_modules
+.npm-cache
+.env.app.local
+.data/
+test-results/
