@@ -29,6 +29,11 @@ Please follow these guidelines throughout the Bug Bounty event.
 
 # Project documentation
 
+The ingestion and exploration application is now in `app/`. See
+[application setup and implementation boundaries](docs/application.md) for local startup, role-specific
+flows, CSV imports, field drafts, API contracts and validation commands. After provisioning, run
+`npm.cmd start` and open [the local workspace](http://127.0.0.1:3000).
+
 | Read | For |
 |---|---|
 | [docs/database/README.md](docs/database/README.md) | The central database: design, modules, run commands, enforced rules, what is not built |

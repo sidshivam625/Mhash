@@ -1,0 +1,15 @@
+{
+  "name": "feelfree-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.app.local app/server.js",
+    "setup:local": "node app/scripts/setup-local.js",
+    "test": "node --test app/tests/*.test.js",
+    "test:integration": "node --env-file-if-exists=.env.app.local app/tests/integration.js",
+    "check": "node app/scripts/check.js"
+  },
+  "dependencies": { "pg": "8.23.1" }
+}

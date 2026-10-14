@@ -10,11 +10,11 @@ Last updated 14 Oct 2026.
 |---|---|
 | Existing application | None. The repository contained only `README.md` (branch rules), `plan.md`, `ai_agent_security.md`, `adverserial_tests.md`. No code, manifests, migrations, tests or CI. |
 | Database | None existed. Now: PostgreSQL 16 + PostGIS 3.4 in Docker (see [database design](database/README.md)). |
-| Ingestion | No adapters, credentials, raw storage or retry logic. Storage and configuration tables exist; no collector. |
-| Assessment | No engine. Freshness/independence is available as a SQL query; rules, conflict classification, lifecycle processing are not written. |
+| Ingestion | Structured observations and bounded CSV preview/commit now preserve raw files and idempotent evidence. Separate service credentials are provisioned locally. No scheduled external collector. |
+| Assessment | Read-time workspace freshness from the canonical SQL function; limited categorical disagreement/state-change comparison. No model engine or complete lifecycle processor. |
 | Prediction | Target and feature *definitions* for DART 21418 only. No data loaded, no model run, no forecast value exists. |
-| Interface | None. |
-| Security | No application. Database-level controls exist and are tested at the SQL boundary (below). No API authentication or authorization exists. |
+| Interface | `app/public`: community briefing, asset search, evidence drawer/timeline/replay, analyst import/review/source screens, responder field drafts and assigned-check reads. See [application.md](application.md). |
+| Security | Local access-key sessions, role/incident checks, separate DB service logins, strict write schemas, same-origin writes, bounded inputs and text-only rendering. Prototype identity, not production SSO. |
 | Verification | Only `docker compose run --rm test` (below). No linters, scanners, dependency or secret checks have been run. |
 | Data readiness | DART 21418: registered `listed_only` with a **team-reported** SHA-256 (`137061…9333`); not downloaded. USFS shapes, Eaton damage inspections, earthquake catalogue and the team's DART inventory were described by the team but are not in the repository. |
 
@@ -49,13 +49,13 @@ that security review was deferred at your request and should be done before rely
 | Typed graph with bounded traversal (A11) | tested | `analysis.neighborhood`; ceilings depth 6 / nodes 1000 / fan-out 100 |
 | Verification tasks: dedupe, transitions, review-based resolution | tested | DB level; ranking policy not implemented |
 | Assessment versions (no free-floating percentage, idempotent) | tested | storage and guards; **no assessment engine** |
-| Comparability / conflict classification | designed | `analysis.comparisons` stores results; no logic computes them |
+| Comparability / conflict classification | implemented | Workspace derives limited categorical comparisons by entity/property/scope/unit/time; not a trained classifier or persisted comparison engine |
 | Lifecycle semantics (update/cancel/expiry != all-clear) | designed | columns and link types exist; processing rules not written |
-| Protected API | designed | not started |
-| Interactive overview, evidence drawer, replay, offline state | designed | not started; fixture exists for it |
+| Protected API | implemented | Node HTTP API with server-side scoped local sessions and separated DB credentials; see application documentation |
+| Interactive overview, evidence drawer, replay, offline state | implemented | Existing SQL evidence, explicit synthetic replay, field draft queue; cold offline startup is not implemented |
 | Least-privilege DB roles, column-level grants | tested | SQL boundary only; login roles not created |
 | Row-level security by incident visibility | designed | `incidents.visibility` exists, not enforced by the DB |
-| Audit log | implemented | append-only table; nothing writes to it yet |
+| Audit log | implemented | append-only table; application claim-review actions now write actor-attributed audit entries |
 
 ### Predictive demonstration (DART 21418)
 
@@ -84,6 +84,11 @@ that security review was deferred at your request and should be done before rely
 
 ## Next missing milestone
 
+The ingestion/exploration increment is documented in [application.md](application.md). It adds migration
+0091 (workspace jobs/channels and cutoff-aware reviews), fixture 40, service provisioning, a usable local
+frontend and HTTP/database integration tests. The original inspection and SQL-check history above is
+retained; application checks and limitations are described in the application document.
+
 1. Decide on downloading the DART file; write the loader (parse, recompute checksum, load as archive records, quarantine failures).
-2. Build the first end-to-end vertical slice on the road/shelter fixture: a thin protected API over the database functions, then the evidence drawer.
+2. Extend the implemented road/shelter workspace with registered external adapters, durable worker execution, and the model integration contract.
 3. Carry out the deferred security review (read each denial's reason; add API-level tests).
