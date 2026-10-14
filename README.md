@@ -42,3 +42,15 @@ Please follow these guidelines throughout the Bug Bounty event.
 
 Start the database: `cp .env.example .env`, set a local password, then `docker compose up -d db` and
 `docker compose run --rm migrate` (details in the database README). `.env` is ignored by git; never commit credentials.
+### 4. Bug Reporting Rules
+- Each team may report a maximum of **10 bugs overall**, with a maximum of **4 bugs per target team**.
+- Bug reports must be clear and reproducible.
+- Report critical vulnerabilities or exposed data privately to the organizers.
+
+### 5. Important
+- **Do not modify the `bugbounty` branch after the Attack Phase begins.** Unauthorized changes may result in disqualification from the Bug Bounty round.
+- **Do not commit to the `fixing` branch after the Fixing Phase ends at 3:30 AM.** Violations may result in disqualification from the Bug Bounty round.
+- Do not modify another team's branches or attempt to bypass repository restrictions.
+- Test only assigned projects and authorized accounts. Destructive testing, denial-of-service attacks, phishing, malware deployment, and attempts to access unrelated systems are prohibited.
+
+All teams are expected to follow these rules strictly throughout the event.
