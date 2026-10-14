@@ -1,0 +1,9 @@
+{
+  "structured_density": 0.9,
+  "unstructured_density": 0.5,
+  "err_stale": 0.05,
+  "err_citizen": 0.12,
+  "err_social": 0.25,
+  "review_rate": 0.35,
+  "outages": []
+}
