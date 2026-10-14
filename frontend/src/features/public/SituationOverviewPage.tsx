@@ -1,7 +1,6 @@
 import React from 'react';
 import { useIncident } from '../../app/context/IncidentContext';
 import { MetricCard } from '../../components/ui/MetricCard';
-import { StatusBadge } from '../../components/ui/StatusBadge';
 import { IllustrativeMapPanel } from '../../components/evidence/IllustrativeMapPanel';
 import { FileText, Clock, AlertTriangle, ShieldCheck, BookmarkPlus, Check, ArrowUpRight } from 'lucide-react';
 
@@ -30,150 +29,168 @@ export const SituationOverviewPage: React.FC<SituationOverviewPageProps> = ({
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-      {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      {/* Top Incident Command Banner */}
+      <div
+        className="card"
+        style={{
+          padding: 'var(--space-4) var(--space-5)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 'var(--space-3)',
+          borderLeft: '4px solid var(--color-accent-primary)'
+        }}
+      >
         <div>
-          <div style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-accent-blue)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-            General User Workspace · Situation Awareness
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <span style={{ fontSize: 'var(--font-size-2xs)', fontWeight: 'var(--font-weight-black)', textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--color-accent-primary)' }}>
+              PUBLIC DISASTER INTELLIGENCE · SITUATIONAL AWARENESS
+            </span>
+            <span style={{ color: 'var(--color-text-muted)' }}>·</span>
+            <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+              {selectedIncident?.region || 'Coastal Sector A & East District'}
+            </span>
           </div>
-          <h1 style={{ fontSize: 'var(--font-size-2xl)', marginTop: '4px' }}>
-            {selectedIncident?.title || 'Disaster Situation Overview'}
+          <h1 style={{ fontSize: 'var(--font-size-xl)', marginTop: '2px', color: 'var(--color-text-primary)' }}>
+            {selectedIncident?.title || 'Coastal Sector Inundation & Access Intelligence'}
           </h1>
-          <p style={{ color: 'var(--color-text-secondary)', marginTop: '4px', maxWidth: '780px' }}>
-            A plain-language view of reported conditions, information age, and unresolved questions. For life-safety instructions, always follow authoritative emergency broadcast directives.
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)', marginTop: '2px', maxWidth: '840px' }}>
+            {selectedIncident?.summary || 'Multi-agency response tracking road accessibility, shelter capacities, and warning version consistency.'}
           </p>
         </div>
 
-        <button
-          className={`btn ${isFollowed ? 'btn-primary' : ''}`}
-          onClick={handleFollowToggle}
-          aria-label={isFollowed ? 'Following this incident' : 'Follow this incident for local preview'}
-        >
-          {isFollowed ? <Check size={16} /> : <BookmarkPlus size={16} />}
-          <span>{isFollowed ? 'Following Incident (Demo)' : 'Follow Incident'}</span>
-        </button>
-      </div>
-
-      {/* Safety Notice */}
-      <div
-        style={{
-          padding: 'var(--space-3) var(--space-4)',
-          backgroundColor: '#fffbeb',
-          border: '1px solid #fde68a',
-          borderRadius: 'var(--radius-md)',
-          color: '#92400e',
-          fontSize: 'var(--font-size-sm)',
-          display: 'flex',
-          gap: 'var(--space-3)',
-          alignItems: 'flex-start'
-        }}
-      >
-        <span style={{ fontSize: '18px', lineHeight: 1 }}>ⓘ</span>
-        <div>
-          <strong>Illustrative disaster intelligence mockup — not an active warning feed.</strong>
-          <div>
-            This interface displays synthetic evidence to demonstrate information trust principles. It does not replace official emergency directives or predict disaster progression.
-          </div>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+          <button
+            className={`btn ${isFollowed ? 'btn-primary' : ''}`}
+            onClick={handleFollowToggle}
+            aria-label={isFollowed ? 'Following this incident' : 'Follow this incident for local preview'}
+          >
+            {isFollowed ? <Check size={16} /> : <BookmarkPlus size={16} />}
+            <span>{isFollowed ? 'Following Incident' : 'Follow Incident'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Metric Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
+      {/* Metric Cards Row (Inspired by Reference A: Raahat Header Metrics) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 'var(--space-3)' }}>
         <MetricCard
-          label="Authoritative Updates"
+          label="Active Advisories"
           value="04"
-          subtext="Illustrative agency records"
+          subtext="Official Agency Bulletins"
           icon={FileText}
-          accentColor="#1d6fa5"
+          accentColor="#0284c7"
+          iconBgColor="rgba(2, 132, 199, 0.12)"
         />
         <MetricCard
           label="Needs Reconfirmation"
           value="06"
-          subtext="Ageing or condition-affected"
+          subtext="Pre-surge observations"
           icon={Clock}
-          accentColor="#a9670a"
-          iconBgColor="#fff4dc"
+          accentColor="#f59e0b"
+          iconBgColor="rgba(245, 158, 11, 0.12)"
         />
         <MetricCard
           label="Unresolved Conflicts"
           value="02"
-          subtext="Contradictory claim chains"
+          subtext="Version or route disputes"
           icon={AlertTriangle}
-          accentColor="#ba3f48"
-          iconBgColor="#ffeaeb"
+          accentColor="#ef4444"
+          iconBgColor="rgba(239, 68, 68, 0.14)"
         />
         <MetricCard
-          label="Monitored Facilities"
-          value="08"
-          subtext="Shelters & key infrastructure"
+          label="Available Shelters"
+          value="47"
+          subtext="Active Intake Capacity"
           icon={ShieldCheck}
-          accentColor="#14766f"
-          iconBgColor="#e6f7f3"
+          accentColor="#10b981"
+          iconBgColor="rgba(16, 185, 129, 0.12)"
         />
       </div>
 
-      {/* Main Grid: Map & Priority Attention */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(320px, 1fr)', gap: 'var(--space-5)' }}>
-        {/* Situation Map Card */}
-        <div className="card">
+      {/* Main Map-First Layout (Inspired by Reference A: Large Central Map + Critical Updates Panel) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(360px, 1fr)', gap: 'var(--space-5)' }}>
+        {/* Map Command Card */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
           <div className="card-header">
             <div>
-              <h2 className="card-title">Situation Map</h2>
-              <p className="card-subtitle">Illustrative spatial view · select a location to inspect reported status</p>
+              <h2 className="card-title">Geospatial Situation Map</h2>
+              <p className="card-subtitle">Tactical spatial overview of reported hazards, shelters, and access routes</p>
             </div>
             <button className="btn btn-sm" onClick={() => onNavigateView('areas')}>
-              <span>Area Status</span>
-              <ArrowUpRight size={14} />
+              <span>Full Area Index</span>
+              <ArrowUpRight size={13} />
             </button>
           </div>
-          <div className="card-body">
-            <IllustrativeMapPanel onSelectPoint={() => onNavigateView('areas')} />
+          <div className="card-body" style={{ flex: 1, padding: 'var(--space-4)' }}>
+            <IllustrativeMapPanel onSelectFeature={(id) => onOpenEvidence(id)} height="420px" />
           </div>
         </div>
 
-        {/* What Needs Attention Card */}
-        <div className="card">
+        {/* Critical Updates & Alerts Panel (Inspired by Reference A Right Panel) */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
           <div className="card-header">
             <div>
-              <h2 className="card-title">What Needs Attention</h2>
-              <p className="card-subtitle">Evaluated evidence status, not ground-truth prediction</p>
+              <h2 className="card-title">Critical Updates & Alerts</h2>
+              <p className="card-subtitle">Verified status and items requiring operational reconfirmation</p>
             </div>
-            <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'bold', color: '#a9670a' }}>3 Priorities</span>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 'bold',
+                padding: '2px 8px',
+                borderRadius: 'var(--radius-full)',
+                backgroundColor: 'var(--status-contested-bg)',
+                color: 'var(--status-contested-text)',
+                border: '1px solid var(--status-contested-border)'
+              }}
+            >
+              3 Critical
+            </span>
           </div>
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-            {/* Priority 1 */}
+
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', flex: 1 }}>
+            {/* Card 1: Dam/Water Clearance Critical */}
             <div
-              onClick={() => onOpenEvidence('ev-road-01')}
+              onClick={() => onOpenEvidence('ev-bridge-04')}
               style={{
                 padding: 'var(--space-3)',
-                border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--status-contested-border)',
+                backgroundColor: 'var(--status-contested-bg)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
-                transition: 'background-color var(--transition-fast)'
+                transition: 'transform var(--transition-fast)'
               }}
-              className="hover-subtle"
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'var(--font-weight-bold)', fontSize: 'var(--font-size-sm)' }}>Route R-12 Passability</span>
-                <StatusBadge status="ageing" label="Needs Reconfirmation" size="sm" />
+                <span style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)', color: 'var(--status-contested-text)' }}>
+                  Causeway Bridge B-04 Submerged
+                </span>
+                <span style={{ fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#ef4444', color: '#ffffff' }}>
+                  CRITICAL
+                </span>
               </div>
               <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Reported open prior to 10:20 water surge; requires fresh verification.
+                Water level exceeded deck by +0.35m. Causeway closed to civilian transit.
               </p>
-              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Observed 10:00 UTC · 45 min old</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                <span>Telemetry ST-99 · 10:28 UTC</span>
+                <span style={{ color: 'var(--color-accent-blue)', fontWeight: 'bold' }}>Inspect Details →</span>
+              </div>
             </div>
 
-            {/* Priority 2 */}
+            {/* Card 2: Road Access Stale Warning */}
             <div
-              onClick={() => onOpenEvidence('ev-warning-03')}
+              onClick={() => onOpenEvidence('ev-road-01')}
               style={{
                 padding: 'var(--space-3)',
-                border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--status-ageing-border)',
+                backgroundColor: 'var(--status-ageing-bg)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
@@ -181,22 +198,30 @@ export const SituationOverviewPage: React.FC<SituationOverviewPageProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'var(--font-weight-bold)', fontSize: 'var(--font-size-sm)' }}>Warning W-04 Version</span>
-                <StatusBadge status="contested" label="Version Question" size="sm" />
+                <span style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)', color: 'var(--status-ageing-text)' }}>
+                  Route R-12 Needs Reconfirmation
+                </span>
+                <span style={{ fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#f59e0b', color: '#ffffff' }}>
+                  WARNING
+                </span>
               </div>
               <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Multiple bulletin revision IDs detected without explicit revocation note.
+                Last passability inspection (10:00 UTC) preceded 10:20 water surge event.
               </p>
-              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Received 10:21 UTC</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                <span>Transport Authority · 44 min old</span>
+                <span style={{ color: 'var(--color-accent-blue)', fontWeight: 'bold' }}>Inspect Details →</span>
+              </div>
             </div>
 
-            {/* Priority 3 */}
+            {/* Card 3: Active Shelter Supported Info */}
             <div
               onClick={() => onOpenEvidence('ev-shelter-02')}
               style={{
                 padding: 'var(--space-3)',
-                border: '1px solid var(--color-border)',
                 borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--status-supported-border)',
+                backgroundColor: 'var(--status-supported-bg)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
@@ -204,103 +229,26 @@ export const SituationOverviewPage: React.FC<SituationOverviewPageProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 'var(--font-weight-bold)', fontSize: 'var(--font-size-sm)' }}>Shelter S-02 Capacity</span>
-                <StatusBadge status="supported" label="18 Spaces" size="sm" />
+                <span style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)', color: 'var(--status-supported-text)' }}>
+                  Shelter S-02 Civic Intake Open
+                </span>
+                <span style={{ fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#10b981', color: '#ffffff' }}>
+                  INFO
+                </span>
               </div>
               <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Recent headcount verified by site staff. Capacity near limit.
+                18 spaces remaining. Direct count verified by shelter site coordinator.
               </p>
-              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Observed 10:24 UTC</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Grid: Recent Updates Timeline & Status Guide */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(300px, 0.8fr)', gap: 'var(--space-5)' }}>
-        {/* Timeline */}
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Recent Official Updates</h2>
-              <p className="card-subtitle">Source and timestamp transparency for verification</p>
-            </div>
-            <button className="btn btn-sm" onClick={() => onNavigateView('updates')}>
-              <span>View All</span>
-              <ArrowUpRight size={14} />
-            </button>
-          </div>
-          <div className="card-body">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-                <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ba3f48', marginTop: '5px' }} />
-                <div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>10:32 UTC · National Met Agency</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Newer bulletin revision recorded</div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                    Analyst verification in progress. Follow official broadcast for mandatory evacuation notices.
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-                <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#a9670a', marginTop: '5px' }} />
-                <div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>10:20 UTC · Coastal Highway Inspection</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Water surge event triggers route reassessment</div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                    Route R-12 earlier passability report marked for reconfirmation.
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-                <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#14766f', marginTop: '5px' }} />
-                <div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>10:04 UTC · Municipal Emergency Center</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Shelter S-02 intake opened</div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
-                    Capacity counts logging enabled.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* How to Read Statuses */}
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">How to Read These Statuses</h2>
-              <p className="card-subtitle">Information trust vs. physical hazard severity</p>
-            </div>
-          </div>
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-            <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-start' }}>
-              <StatusBadge status="supported" size="sm" />
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Recent evidence directly supports the stated observation.
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                <span>Facility Log S-018 · 10:24 UTC</span>
+                <span style={{ color: 'var(--color-accent-blue)', fontWeight: 'bold' }}>Inspect Details →</span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-start' }}>
-              <StatusBadge status="ageing" size="sm" />
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Observation is either aged or preceded a subsequent condition change. It is not proven false.
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'flex-start' }}>
-              <StatusBadge status="contested" size="sm" />
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                Multiple credible claims or version references disagree. Requires analyst verification.
-              </div>
-            </div>
-
+            {/* Status Guide Footer */}
             <div
               style={{
-                marginTop: 'var(--space-2)',
+                marginTop: 'auto',
                 padding: 'var(--space-3)',
                 backgroundColor: 'var(--color-bg-surface-subtle)',
                 borderRadius: 'var(--radius-md)',
@@ -308,7 +256,48 @@ export const SituationOverviewPage: React.FC<SituationOverviewPageProps> = ({
                 color: 'var(--color-text-muted)'
               }}
             >
-              <strong>Important note:</strong> These labels describe evidence validity. A route marked "Needs reconfirmation" may still be unsafe. Always prioritize life safety.
+              <strong>Status Clarity:</strong> Labels explain information validity and observation age. They do not replace statutory evacuation orders.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Timeline Preview Card */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Recent Authoritative Bulletins & Sequence</h2>
+            <p className="card-subtitle">Chronological record of reported conditions and lifecycle adjustments</p>
+          </div>
+          <button className="btn btn-sm" onClick={() => onNavigateView('updates')}>
+            <span>View All Records</span>
+            <ArrowUpRight size={13} />
+          </button>
+        </div>
+        <div className="card-body">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)' }}>
+            <div style={{ padding: 'var(--space-3)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>10:32 UTC · Version Update</div>
+              <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Warning W-04 Version Discrepancy</div>
+              <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
+                Newer bulletin reference linked without explicit revocation. Under analyst review.
+              </p>
+            </div>
+
+            <div style={{ padding: 'var(--space-3)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>10:20 UTC · Condition Change</div>
+              <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Route R-12 Marked for Reconfirmation</div>
+              <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
+                Water surge event logged at 10:20 UTC. Pre-surge observation requires verification.
+              </p>
+            </div>
+
+            <div style={{ padding: 'var(--space-3)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>10:04 UTC · Shelter Ingestion</div>
+              <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-sm)' }}>Shelter Capacity Refreshed</div>
+              <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
+                18 spaces confirmed. Does not verify passability of external access roads.
+              </p>
             </div>
           </div>
         </div>

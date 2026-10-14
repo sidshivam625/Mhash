@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DemoRoleProvider, useDemoRole } from './access/DemoRoleContext';
 import { IncidentProvider, useIncident } from './context/IncidentContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { AppShell } from './layout/AppShell';
 
 // Features - Public
@@ -235,15 +236,15 @@ const AppContent: React.FC = () => {
       {/* Create Task Modal */}
       <Modal
         isOpen={isTaskModalOpen}
-        title="Create Field Verification Task"
-        subtitle="Translate evidence uncertainty into an actionable observation target"
+        title="Create Field Verification Target"
+        subtitle="Translate evidence uncertainty into an actionable field task"
         onClose={() => setIsTaskModalOpen(false)}
-        confirmLabel="Create & Dispatch Task"
+        confirmLabel="Dispatch Target to Queue"
         onConfirm={handleConfirmCreateTask}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div className="form-group">
-            <label className="form-label">Task Title *</label>
+            <label className="form-label">Target Title *</label>
             <input
               type="text"
               value={newTaskTitle}
@@ -288,7 +289,7 @@ const AppContent: React.FC = () => {
           </div>
 
           <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-            * Task will be added to the local demo queue. In production, assignment triggers field unit notifications and database persistence.
+            * Target will be added to the local demo queue. In production, assignment triggers field unit notifications and database persistence.
           </div>
         </div>
       </Modal>
@@ -299,12 +300,21 @@ const AppContent: React.FC = () => {
   );
 };
 
-export const App: React.FC = () => {
+const ThemedAppContent: React.FC = () => {
+  const { role } = useDemoRole();
   return (
-    <DemoRoleProvider>
+    <ThemeProvider role={role}>
       <IncidentProvider>
         <AppContent />
       </IncidentProvider>
+    </ThemeProvider>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <DemoRoleProvider>
+      <ThemedAppContent />
     </DemoRoleProvider>
   );
 };

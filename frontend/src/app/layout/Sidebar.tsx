@@ -15,13 +15,16 @@ import {
   Activity,
   ClipboardList,
   PlusCircle,
-  Clock
+  Clock,
+  ShieldAlert,
+  ChevronRight
 } from 'lucide-react';
 
 interface NavItem {
   id: string;
   label: string;
-  icon: React.ComponentType<{ size: number; className?: string }>;
+  icon: React.ComponentType<{ size: number; className?: string; style?: React.CSSProperties }>;
+  badge?: string;
 }
 
 export const Sidebar: React.FC = () => {
@@ -32,22 +35,22 @@ export const Sidebar: React.FC = () => {
     { id: 'overview', label: 'Situation Overview', icon: LayoutDashboard },
     { id: 'updates', label: 'Official Updates', icon: FileCheck2 },
     { id: 'areas', label: 'Area Status', icon: MapPin },
-    { id: 'following', label: 'Followed Incidents', icon: BookmarkCheck }
+    { id: 'following', label: 'Followed Incidents', icon: BookmarkCheck, badge: 'Watchlist' }
   ];
 
   const analystNav: NavItem[] = [
     { id: 'overview', label: 'Analysis Overview', icon: LayoutDashboard },
     { id: 'evidence', label: 'Evidence Explorer', icon: Layers },
-    { id: 'tasks', label: 'Verification Queue', icon: ListTodo },
-    { id: 'replay', label: 'Replay & Evaluation', icon: History },
-    { id: 'sources', label: 'Source Health', icon: Activity }
+    { id: 'tasks', label: 'Verification Queue', icon: ListTodo, badge: '08' },
+    { id: 'replay', label: 'Replay & Evaluation', icon: History, badge: 'Cutoff' },
+    { id: 'sources', label: 'Source Ingestion', icon: Activity }
   ];
 
   const responderNav: NavItem[] = [
     // Responders inherit ALL analyst links
     ...analystNav,
     // Plus 3 field workflows
-    { id: 'field-tasks', label: 'My Field Tasks', icon: ClipboardList },
+    { id: 'field-tasks', label: 'My Field Tasks', icon: ClipboardList, badge: 'Active' },
     { id: 'submit', label: 'Submit Observation', icon: PlusCircle },
     { id: 'submissions', label: 'My Submissions', icon: Clock }
   ];
@@ -62,9 +65,10 @@ export const Sidebar: React.FC = () => {
         borderRight: '1px solid var(--color-border)',
         display: 'flex',
         flexDirection: 'column',
-        padding: 'var(--space-5) var(--space-3)',
+        padding: 'var(--space-4) var(--space-3)',
         gap: 'var(--space-4)',
-        minHeight: 'calc(100vh - var(--header-height))'
+        minHeight: 'calc(100vh - var(--header-height))',
+        transition: 'background-color var(--transition-normal), border-color var(--transition-normal)'
       }}
       aria-label="Workspace navigation"
     >
@@ -72,15 +76,19 @@ export const Sidebar: React.FC = () => {
       <div>
         <div
           style={{
-            fontSize: 'var(--font-size-xs)',
-            fontWeight: 'var(--font-weight-bold)',
+            fontSize: 'var(--font-size-2xs)',
+            fontWeight: 'var(--font-weight-black)',
             color: 'var(--color-text-muted)',
             textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            padding: '0 var(--space-2) var(--space-2)'
+            letterSpacing: '0.1em',
+            padding: '0 var(--space-2) var(--space-2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between'
           }}
         >
-          Preview Workspace Role
+          <span>Workspace Role</span>
+          <span style={{ fontSize: '9px', color: 'var(--color-accent-primary)', fontWeight: 'bold' }}>DEMO</span>
         </div>
 
         <div
@@ -105,16 +113,16 @@ export const Sidebar: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 'var(--space-2)',
-                  padding: '8px var(--space-2)',
+                  padding: '7px var(--space-2)',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: isActive ? 'var(--color-bg-surface)' : 'transparent',
-                  color: isActive ? 'var(--color-navy-900)' : 'var(--color-text-secondary)',
+                  backgroundColor: isActive ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                   fontWeight: isActive ? 'var(--font-weight-bold)' : 'var(--font-weight-medium)',
-                  boxShadow: isActive ? 'var(--shadow-xs)' : 'none',
+                  boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
                   border: isActive ? '1px solid var(--color-border)' : '1px solid transparent',
                   transition: 'all var(--transition-fast)',
                   textAlign: 'left',
-                  fontSize: 'var(--font-size-sm)'
+                  fontSize: 'var(--font-size-xs)'
                 }}
                 aria-pressed={isActive}
               >
@@ -123,15 +131,19 @@ export const Sidebar: React.FC = () => {
                     width: '24px',
                     height: '24px',
                     borderRadius: 'var(--radius-sm)',
-                    backgroundColor: isActive ? 'var(--color-accent-blue-subtle)' : 'var(--color-bg-surface)',
-                    color: isActive ? 'var(--color-accent-blue)' : 'var(--color-text-muted)',
+                    backgroundColor: isActive ? 'var(--color-accent-primary-subtle)' : 'var(--color-bg-surface)',
+                    color: isActive ? 'var(--color-accent-primary)' : 'var(--color-text-muted)',
                     display: 'grid',
-                    placeItems: 'center'
+                    placeItems: 'center',
+                    border: isActive ? '1px solid var(--color-accent-primary-border)' : '1px solid transparent'
                   }}
                 >
-                  <Icon size={14} />
+                  <Icon size={13} />
                 </div>
-                <span>{ROLE_CONFIGS[r].label}</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ lineHeight: 1.2 }}>{ROLE_CONFIGS[r].label}</div>
+                </div>
+                {isActive && <ChevronRight size={12} style={{ color: 'var(--color-accent-primary)' }} />}
               </button>
             );
           })}
@@ -142,11 +154,11 @@ export const Sidebar: React.FC = () => {
       <nav style={{ display: 'flex', flexDirection: 'column', gap: '3px', flex: 1 }}>
         <div
           style={{
-            fontSize: 'var(--font-size-xs)',
-            fontWeight: 'var(--font-weight-bold)',
+            fontSize: 'var(--font-size-2xs)',
+            fontWeight: 'var(--font-weight-black)',
             color: 'var(--color-text-muted)',
             textTransform: 'uppercase',
-            letterSpacing: '0.08em',
+            letterSpacing: '0.1em',
             padding: 'var(--space-2) var(--space-2) var(--space-1)'
           }}
         >
@@ -163,41 +175,62 @@ export const Sidebar: React.FC = () => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 'var(--space-3)',
+                justifyContent: 'space-between',
                 padding: '9px var(--space-3)',
                 borderRadius: 'var(--radius-md)',
-                backgroundColor: isActive ? 'var(--color-accent-blue-subtle)' : 'transparent',
-                color: isActive ? 'var(--color-accent-blue)' : 'var(--color-text-secondary)',
+                backgroundColor: isActive ? 'var(--color-accent-primary-subtle)' : 'transparent',
+                color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                 fontWeight: isActive ? 'var(--font-weight-bold)' : 'var(--font-weight-medium)',
                 fontSize: 'var(--font-size-sm)',
                 textAlign: 'left',
+                borderLeft: isActive ? '3px solid var(--color-accent-primary)' : '3px solid transparent',
                 transition: 'all var(--transition-fast)'
               }}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Icon size={16} />
-              <span>{item.label}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+                <Icon size={16} style={{ color: isActive ? 'var(--color-accent-primary)' : 'var(--color-text-muted)' }} />
+                <span>{item.label}</span>
+              </div>
+              {item.badge && (
+                <span
+                  style={{
+                    fontSize: '10px',
+                    padding: '1px 6px',
+                    borderRadius: 'var(--radius-full)',
+                    backgroundColor: isActive ? 'var(--color-accent-primary)' : 'var(--color-bg-surface-muted)',
+                    color: isActive ? '#070d17' : 'var(--color-text-muted)',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}
       </nav>
 
-      {/* Disclaimer Card */}
+      {/* Bottom Operational Disclaimer Note */}
       <div
         style={{
-          border: '1px solid var(--color-accent-blue-border)',
-          backgroundColor: 'var(--color-accent-blue-subtle)',
+          border: '1px solid var(--color-border)',
+          backgroundColor: 'var(--color-bg-surface-subtle)',
           borderRadius: 'var(--radius-md)',
           padding: 'var(--space-3)',
           fontSize: 'var(--font-size-xs)',
-          color: 'var(--color-text-secondary)'
+          color: 'var(--color-text-secondary)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px'
         }}
       >
-        <div style={{ fontWeight: 'var(--font-weight-bold)', color: 'var(--color-navy-900)', marginBottom: '3px' }}>
-          Interactive Demo
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-primary)' }}>
+          <ShieldAlert size={14} style={{ color: 'var(--color-accent-primary)' }} />
+          <span>Information Trust System</span>
         </div>
-        <div>
-          Records and assessments are illustrative prototypes. All actions update local demonstration state only.
+        <div style={{ fontSize: '11px', lineHeight: 1.4, color: 'var(--color-text-muted)' }}>
+          Synthesizes evidence age, version discrepancies, and missing observations. Not an operational dispatch engine.
         </div>
       </div>
     </aside>
