@@ -23,6 +23,25 @@ Please follow these guidelines throughout the Bug Bounty event.
 - Merge validated fixes into `main` only after the Fixing Phase ends.
 - Update `bugbounty` only after the organizers explicitly announce that evaluation is complete and development may resume.
 
+### Important
+- **You will be penalized for making any changes to another team's branches.**
+- Follow the phase-wise instructions and do not modify restricted branches during the Bug Bounty round.
+
+# Project documentation
+
+| Read | For |
+|---|---|
+| [docs/database/README.md](docs/database/README.md) | The central database: design, modules, run commands, enforced rules, what is not built |
+| [docs/database/usage-guide.md](docs/database/usage-guide.md) | How we should use it: read/write patterns, roles, time, modelling workflow, scaling |
+| [docs/database/source-reconciliation.md](docs/database/source-reconciliation.md) | Conflicts and gaps found across the handoff documents, and the decisions taken |
+| [docs/database/schema-reference.md](docs/database/schema-reference.md) | Every table, column and query function (generated from the live database) |
+| [docs/feature-register.md](docs/feature-register.md) | What exists, what is tested, what is only designed, and the checks actually run |
+| [docs/handoff/](docs/handoff/) | Master handoff, predictive/schema review, kickoff prompt |
+| [plan.md](plan.md) | Research design and 36-hour build guide (v2.1; schema names corrected) |
+| [ai_agent_security.md](ai_agent_security.md), [adverserial_tests.md](adverserial_tests.md) | Security rules and test catalogue (database sections added) |
+
+Start the database: `cp .env.example .env`, set a local password, then `docker compose up -d db` and
+`docker compose run --rm migrate` (details in the database README). `.env` is ignored by git; never commit credentials.
 ### 4. Bug Reporting Rules
 - Each team may report a maximum of **10 bugs overall**, with a maximum of **4 bugs per target team**.
 - Bug reports must be clear and reproducible.
