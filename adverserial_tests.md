@@ -265,3 +265,31 @@ Reproduce the report on a disposable copy of your own app. Record the endpoint, 
 If a secret was actually exposed, revoke or rotate it and inspect relevant activity rather than only deleting it from a file. If evidence was tampered with, preserve audit records and restore/reassess affected claims and dependent decisions. Do not erase the evidence needed to understand the incident.
 
 Use the companion agent rules as standing development instructions. Add every confirmed vulnerability to the regression suite so subsequent changes cannot quietly reintroduce it.
+
+
+## 11 Database-layer enforcement (added 14 Oct 2026)
+
+The database in `db/` enforces part of this catalogue at the SQL boundary, below the API. Tests: `db/tests/*.sql`
+(`docker compose run --rm test`). **This is only the database layer**: no API, interface or collector exists yet, so the
+HTTP, browser and network scenarios below are not covered. The expected-SQLSTATE assertions have not yet been individually
+audited for firing for the intended reason; do that review before relying on them.
+
+| ID | What the database does | Where | Not covered |
+|---|---|---|---|
+| S09 | the API role cannot UPDATE/DELETE evidence or write assessments, tasks, origins, relations, model output | `60_` | request-schema rejection of forbidden fields (API) |
+| S10 | `ingested_at` is overwritten by the server; the API role has no column grant for it | `10_`, `60_` | |
+| S11 | live observation time beyond receipt (+ skew) is rejected; unknown time must carry no timestamps | `10_` | quarantine routing (collector) |
+| S12 | copies cannot add verified independent origins or reset age | `20_` | detection of copies (engine) |
+| S13 | a verified origin cannot be written by the API role; declared origin is stored separately | `60_` | |
+| S15 | latest observation unaffected by an older late arrival; late older *version* does not displace newer | `20_` | |
+| S17 | a task resolves only through a recorded review resolution with evidence for the right entity, property and time | `30_`, `60_` | reviewer scope checks (API) |
+| S18, S43 | unique source identity, task `dedupe_key`, assessment `input_hash` make retries no-ops | `10_`, `30_`, `40_` | worker-restart behaviour |
+| S19 | illegal task transitions rejected | `30_` | concurrent-update races (not tested) |
+| S20 | one live edge per (from,to,type,method); bounded, cycle-safe traversal | `30_` | |
+| S22, S23 | mode/basis pairs enforced; synthetic evidence cannot enter a live assessment; evidence after the cutoff rejected; live evaluation time cannot be in the future | `20_`, `40_` | request parameters (API) |
+| S28, S37 | collector config must carry a host allowlist, payload and time limits | `60_` | the fetch code that must obey them |
+| S31, S32 | finite numbers, 64-hex checksums, bounded geometry, no path traversal in storage URIs | `10_`, `60_`, `70_` | parsers, uploads |
+| S40 | credential references cannot be inline secrets | `60_` | bundles, logs, history scans |
+| S42 | trigger/constraint failures abort the whole statement; tests run each denied write in a sub-transaction | all | multi-step API transactions |
+
+Not covered at all yet: S01-S08, S14, S16, S21 (scope), S24 (lifecycle rules), S25-S27, S29, S30, S33-S36, S38, S39, S41, S44.

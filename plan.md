@@ -2,10 +2,17 @@
 
 ## Updated research design and 36 hour hackathon build guide
 
-**Version:** 2.0  
+**Version:** 2.1 (v2.0 build guide + schema corrections from the later handoff)  
 **Date:** 14 October 2026  
 **Planning assumptions:** Five team members, 36 hours, one flood scenario, one region, and a thin interactive interface. Adapt the ownership plan for the actual team.  
 **Deliverable:** A development blueprint. The endpoints, schemas, experiments, and acceptance checks below are proposed contracts; they are not claims that the application has already been implemented or validated.
+
+> **v2.1 notice (14 Oct 2026).** The later [master handoff](docs/handoff/master-handoff.md) and
+> [predictive/schema review](docs/handoff/predictive-and-schema-review.md) supersede this guide wherever file, entity and
+> timestamp naming conflict. The database now exists and implements the corrected model: see
+> [docs/database/README.md](docs/database/README.md), the [decision log](docs/database/source-reconciliation.md) and the
+> [feature register](docs/feature-register.md). Sections 7, 13 and 18 below carry the corrections; the rest is unchanged research
+> and planning. The JSON examples in section 7 keep their v2.0 field names - use the mapping table, not the examples, when writing code.
 
 The system maintains an evidence-supported estimate of current disaster conditions, identifies where that estimate is ageing, incomplete, or contested, and prioritises observations that could improve important decisions. The interface must make the evidence, uncertainty, and next verification action understandable.
 
@@ -247,6 +254,23 @@ Null applicable endpoints do not establish permanent validity. Preserve scope an
 
 Latest report and last accepted observation can differ. An unreviewed newer report can introduce uncertainty without becoming accepted evidence. Flags are composable: a claim may be ageing, contested, and affected by a reporting gap simultaneously.
 
+### v2.1 correction: names used by the implemented database
+
+| v2.0 name here | Implemented as | Why |
+|---|---|---|
+| `assets` (roads, shelters, gauges) | `core.entities` (+ `core.entity_aliases`) | "assets" also meant source files; files are now `core.data_assets` |
+| `observed_at` | `observed_start`, `observed_end`, `observed_time_quality` | intervals and unknown time must be representable |
+| `published_at` | `issued_at` (+ `source_updated_at` for revisions) | source issue vs revision time |
+| `received_at`, `recorded_at` | `ingested_at` (server-assigned) and `raw.objects.received_at` | one trusted local receipt time; never client-set |
+| `claimed_valid_from/to` | `valid_from`, `valid_to` | same meaning |
+| `expires_at` | `expires_at` | kept: expiry is a lifecycle fact, not an all-clear |
+| `known_from/known_to` | same, on `core.record_links` and `analysis.relations` | replay filters by when the system knew |
+| `data_mode: replay`, `synthetic: true` | input `data_mode` (live/archive/synthetic) + output `processing_mode` (six values) | replay is a way of reading, not a kind of data |
+| `relationships` | `analysis.relations` between typed `analysis.nodes` | integrity-checked node kinds |
+| claim `review_state` | derived from `analysis.review_events` | claims are immutable |
+| `sources` | `core.organizations` + `core.datasets` (publisher vs producer) + `raw.collector_configs` | |
+| model tables | `ml.*` (targets, features, snapshots, labels, runs, metrics, predictions) | |
+
 ### Storage contract
 
 | Collection or table | Required content |
@@ -412,7 +436,7 @@ Use proposed, assigned, in progress, submitted, reviewed, resolved, and cancelle
 
 | Endpoint | Consumer | Contract |
 |---|---|---|
-| `GET /assets?as_of=...&mode=...` | Overview | Stable asset IDs, geometry, assessments, mode, evaluation time |
+| `GET /assets?as_of=...&mode=...` (v2.1: name it `/entities`) | Overview | Stable asset IDs, geometry, assessments, mode, evaluation time |
 | `GET /assets/{id}/evidence` | Why drawer | Claims, times, origins, revisions, comparison relationships |
 | `GET /layers/{id}/summary` | Layer detail | Defined inventory, coverage, age distribution, conflicts |
 | `GET /sources/health` | Source panel | Collector result, expected update pattern, observation age |
@@ -590,6 +614,7 @@ Maintain one reproducible startup path and pinned dependencies. Provide environm
 Suggested repository divisions:
 
 ```text
+db/                migrations, fixtures, DB tests, scripts (implemented; see docs/database)
 contracts/         JSON schemas and reason codes
 data/adapters/     Provider-specific collection and normalisation
 data/fixtures/     Permitted samples and labelled scenarios

@@ -1,0 +1,57 @@
+# Local/staging database for the Disaster Information Trust System.
+#   docker compose up -d db                 start PostgreSQL + PostGIS
+#   docker compose run --rm migrate         apply pending migrations (forward-only)
+#   docker compose run --rm test            build a DISPOSABLE database, migrate, run db/tests, drop it
+name: fftrust
+
+x-pg-env: &pg-env
+  PGHOST: db
+  PGPORT: "5432"
+  PGUSER: ${FT_DB_OWNER:-ft_owner}
+  PGPASSWORD: ${FT_DB_PASSWORD:?copy .env.example to .env and set FT_DB_PASSWORD}
+  PGDATABASE: ${FT_DB_NAME:-fftrust}
+  FT_MODULES: ${FT_MODULES:-all}
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${FT_DB_OWNER:-ft_owner}
+      POSTGRES_PASSWORD: ${FT_DB_PASSWORD:?copy .env.example to .env and set FT_DB_PASSWORD}
+      POSTGRES_DB: ${FT_DB_NAME:-fftrust}
+    ports:
+      - "127.0.0.1:${FT_DB_PORT:-55432}:5432"   # loopback only
+    volumes:
+      - ftdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: postgis/postgis:16-3.4
+    profiles: ["tools"]
+    depends_on: { db: { condition: service_healthy } }
+    environment: *pg-env
+    volumes: ["./db:/db:ro"]
+    entrypoint: ["bash", "/db/scripts/migrate.sh"]
+
+  fixtures:
+    image: postgis/postgis:16-3.4
+    profiles: ["tools"]
+    depends_on: { db: { condition: service_healthy } }
+    environment: *pg-env
+    volumes: ["./db:/db:ro"]
+    entrypoint: ["bash", "/db/scripts/load-fixtures.sh"]
+
+  test:
+    image: postgis/postgis:16-3.4
+    profiles: ["tools"]
+    depends_on: { db: { condition: service_healthy } }
+    environment: *pg-env
+    volumes: ["./db:/db:ro"]
+    entrypoint: ["bash", "/db/scripts/test.sh"]
+
+volumes:
+  ftdata:
