@@ -2,3 +2,6 @@
 .env
 *.local
 db/.tmp/
+*.csv
+*.audit.json
+Harvey_and_ICS.zip
