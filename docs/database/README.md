@@ -5,10 +5,11 @@ input/output, so any analysis (freshness, conflict, graph, forecast) reads the *
 same rules**. It runs in Docker. Nothing here is hazard-specific: a new hazard or model adds rows to
 registries and a dataset, not tables.
 
-**Status (measured 14 Oct 2026, PostGIS 16-3.4 in Docker):** 12 forward-only migrations apply cleanly to an
+**Status (measured 14 Oct 2026, PostGIS 16-3.4 in Docker):** 13 forward-only migrations apply cleanly to an
 empty database and re-apply as a no-op; 243 database-level assertions pass against a disposable database
 (`docker compose run --rm test`). That shows the stated constraints behave as written. It does **not** show
-that an API, interface, collector or model exists - none do yet. See [feature-register](../feature-register.md).
+that an application works. The new local ingestion/exploration app and its separate checks are described
+in [application.md](../application.md); no external collector or trained model is connected.
 
 ## Run it
 
@@ -161,7 +162,8 @@ Every table is listed with its columns in the generated [schema-reference.md](sc
 
 ## What is not built (do not assume it exists)
 
-* No collector, API, interface or model code - only the database they will use.
+* A local API/interface and structured/CSV ingestion now exist in `app/` (see [application.md](../application.md)).
+  External feed collectors and model integration are not implemented.
 * The 5,025 DART rows are **not loaded**. The file is registered `listed_only` with a *team-reported* checksum; downloading
   it needs a decision (filename `dart21418_20110301to20110320_meter.txt`, ~377 KB, NOAA NGDC) and a loader that recomputes the SHA-256.
 * Row-level security by incident visibility is **designed, not implemented**: `core.incidents.visibility` exists, but the API

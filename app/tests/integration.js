@@ -1,0 +1,138 @@
+// Actual HTTP + PostgreSQL boundary, always in an owned disposable database.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { loadEnvFile } from 'node:process';
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import path from 'node:path';
+import pg from 'pg';
+import { database } from '../db.js';
+import { Workspace } from '../service.js';
+import { createApp } from '../server.js';
+
+loadEnvFile('.env');
+const suffix=randomBytes(5).toString('hex'),scratch=`ft_web_test_${suffix}`;
+const config={host:'127.0.0.1',port:Number(process.env.FT_DB_PORT??55432),user:process.env.FT_DB_OWNER??'ft_owner',password:process.env.FT_DB_PASSWORD};
+const admin=new pg.Client({...config,database:'postgres'});await admin.connect();
+let db,owner,server,dir;const roles=[];
+let checks=0;
+function ok(name){checks++;console.log(`ok - ${name}`);}
+try {
+  await admin.query(`CREATE DATABASE ${scratch}`);
+  for(const task of ['migrate','fixtures']) {
+    const result=spawnSync('docker',['compose','run','--rm','-e',`PGDATABASE=${scratch}`,task],{encoding:'utf8',maxBuffer:2*1024*1024});
+    if(result.status!==0)throw new Error(`${task} failed: ${result.stderr}\n${result.stdout}`);
+  }
+  owner=new pg.Client({...config,database:scratch});await owner.connect();
+  await owner.query("UPDATE ops.meta SET value='test' WHERE key='db_profile'");
+  await owner.query("UPDATE ops.clock SET mode='fixed',fixed_at='2026-10-14T08:00:00Z'");
+  await owner.query("INSERT INTO core.incidents(incident_key,name,hazard_type,data_mode) VALUES('private-incident','Restricted incident','flood','live')");
+  const env={};
+  for(const[kind,group]of Object.entries({READ:'ft_analyst',INGEST:'ft_collector',REVIEW:'ft_api'})){
+    const role=`ft_web_${kind.toLowerCase()}_${suffix}`,password=randomBytes(24).toString('hex');roles.push(role);
+    await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' IN ROLE ${group}`);
+    env[`APP_${kind}_DATABASE_URL`]=`postgresql://${role}:${password}@127.0.0.1:${config.port}/${scratch}`;
+  }
+  await mkdir('db/.tmp',{recursive:true});
+  dir=await mkdtemp(path.resolve('db/.tmp/web-'));
+  db=database(env);
+  const accounts=[
+    {token:'analyst-test-key-000000000000',role:'analyst',name:'Analyst',actor_key:'workspace-analyst',incidents:['demo-flood-01']},
+    {token:'responder-test-key-0000000000',role:'responder',name:'Responder',actor_key:'workspace-responder',incidents:['demo-flood-01']},
+    {token:'reviewer-test-key-00000000000',role:'analyst',name:'Second reviewer',actor_key:'fixture-reviewer',incidents:['demo-flood-01']}
+  ];
+  server=createApp({workspace:new Workspace(db,{dataDir:dir}),accounts});server.listen(0,'127.0.0.1');await once(server,'listening');
+  const base=`http://127.0.0.1:${server.address().port}`;
+  async function req(route,body,cookie){const r=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();return{status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+  const route='/api/incidents/demo-flood-01/';
+  const analyst=(await req('/api/session',{token:accounts[0].token})).cookie;
+  const responder=(await req('/api/session',{token:accounts[1].token})).cookie;
+  const reviewer=(await req('/api/session',{token:accounts[2].token})).cookie;
+  const boot=await req('/api/bootstrap');assert.equal(boot.status,200);assert(!boot.data.incidents.some(i=>i.incident_key==='private-incident'));
+  assert.equal((await req('/api/incidents/private-incident/overview')).status,404);ok('public list and object reads exclude restricted incident');
+  assert.equal((await req(route+'overview?as_of=2026-10-14T05:06:00Z')).status,401);
+  assert.equal((await req(route+'overview?as_of=2026-10-14T05:06:00Z',undefined,responder)).status,403);
+  const publicCurrent=await req(route+'overview');assert.equal(publicCurrent.data.cutoff,'2026-10-14T08:00:00.000Z');assert.equal(publicCurrent.data.replay_range,null);
+  const replay=await req(route+'overview?as_of=2026-10-14T05:06:00Z',undefined,analyst);assert.equal(replay.status,200,JSON.stringify(replay.data));
+  assert.equal(replay.data.replay_range.first_known_at,'2026-10-14T04:34:00.000Z');
+  assert(replay.data.submission_fields.some(f=>f.entity_key==='shelter-a'&&f.variable_key==='capacity_remaining'));
+  const road=replay.data.cards.find(c=>c.entity_key==='road-r12');assert.equal(road.current.value_text,'open');assert.equal(road.age_seconds,2160);assert.equal(road.freshness,'stale');assert.equal(road.comparison.kind,'possible_state_change');
+  assert.equal(replay.data.cards.find(c=>c.variable_key==='operational_status').freshness,'missing');ok('exploration uses per-property DB age and distinguishes possible change from contradiction');
+  assert.equal((await req(route+'overview?as_of=2030-01-01T00:00:00Z',undefined,analyst)).status,400);
+  assert.equal((await req(route+'overview?mode=live')).status,400);ok('future replay and client-selected processing mode are rejected');
+  const input={client_id:'offline-001',entity_key:'road-r12',variable_key:'accessibility',value:'blocked',observed_at:'2026-10-14T07:20:00Z',scope_key:'direction=eastbound;section=bridge approach',note:'<img src=x onerror=alert(1)>'};
+  const before=Number((await owner.query('SELECT count(*) FROM core.records')).rows[0].count);
+  for(const extra of ['received_at','role','review_state','data_mode','verified_origin_id'])assert.equal((await req(route+'observations',{...input,[extra]:'forged'})).status,400);
+  assert.equal(Number((await owner.query('SELECT count(*) FROM core.records')).rows[0].count),before);ok('mass assignment denied without database writes');
+  const sent=await req(route+'observations',input);assert.equal(sent.status,201,JSON.stringify(sent.data));
+  const concurrent=await Promise.all([req(route+'observations',input),req(route+'observations',input)]);assert(concurrent.every(r=>r.status===201&&r.data.duplicate));
+  assert.equal(Number((await owner.query('SELECT count(*) FROM core.records')).rows[0].count),before+1);
+  assert.equal((await req(route+'observations',{...input,value:'open'})).status,409);ok('concurrent offline retries create one immutable observation; identifier reuse with different content rejected');
+  const received=await owner.query('SELECT ingested_at,observed_end FROM core.records WHERE record_id=$1',[sent.data.record_id]);
+  assert.equal(received.rows[0].ingested_at.toISOString(),'2026-10-14T08:00:00.000Z');assert.equal(received.rows[0].observed_end.toISOString(),input.observed_at.replace('Z','.000Z'));ok('server receipt remains separate from offline observation time');
+  assert.equal((await req(route+'observations',{...input,client_id:'future',observed_at:'2026-10-14T09:00:00Z'})).status,400);
+  assert.equal((await req(route+'observations',{...input,client_id:'other',entity_key:'shelter-a'})).status,400);ok('future observations and property/entity mismatches rejected');
+  assert.equal((await req(route+'reviews',{claim_id:sent.data.claim_id,decision:'accept',rationale:'test'})).status,401);
+  assert.equal((await req(route+'reviews',{claim_id:sent.data.claim_id,decision:'accept',rationale:'test'},responder)).status,403);
+  await owner.query("UPDATE ops.clock SET fixed_at='2026-10-14T08:01:00Z'");
+  assert.equal((await req(route+'reviews',{claim_id:sent.data.claim_id,decision:'accept',rationale:'Confirmed by reviewer'},analyst)).status,201);
+  const after=await req(route+'overview');assert.equal(after.data.cards.find(c=>c.entity_key==='road-r12').current.value_text,'blocked');
+  const past=await req(route+'overview?as_of=2026-10-14T08:00:30Z',undefined,analyst);assert.equal(past.data.evidence.find(c=>c.claim_id===sent.data.claim_id).review_state,'pending');assert.equal(past.data.cards.find(c=>c.entity_key==='road-r12').current.value_text,'open');ok('review permissions enforced and later review cannot leak into earlier replay');
+  const unknown=await req(route+'observations',{...input,client_id:'unknown-time',observed_at:null});assert.equal(unknown.status,201);ok('unknown times are preserved without invented freshness');
+  const csv='record_key,entity_key,variable_key,value,observed_at,scope_key,unit_key\nrow-001,shelter-a,capacity_remaining,12,2026-10-14T07:00:00Z,,count\nrow-002,shelter-a,capacity_remaining,-2,2026-10-14T07:00:00Z,,count';
+  assert.equal((await req(route+'imports/preview',{csv})).status,401);assert.equal((await req(route+'imports/preview',{csv},responder)).status,403);
+  const preview=await req(route+'imports/preview',{csv},analyst);assert.equal(preview.status,201,JSON.stringify(preview.data));assert.equal(preview.data.ready,1);assert.equal(preview.data.quarantined,1);
+  const job=preview.data.job_id;
+  assert.equal((await req(route+`imports/${job}/commit`,{},reviewer)).status,404);
+  const committed=await req(route+`imports/${job}/commit`,{},analyst);assert.equal(committed.status,200,JSON.stringify(committed.data));assert.equal(committed.data.imported,1);assert.equal(committed.data.quarantined,1);
+  assert.deepEqual((await req(route+`imports/${job}/commit`,{},analyst)).data,committed.data);ok('CSV preview, quarantine, scoped job ownership and idempotent commit work through HTTP');
+  const imported=(await owner.query("SELECT c.claim_id FROM analysis.claims c JOIN core.records r USING(record_id) WHERE r.logical_record_key='import:row-001'")).rows[0];
+  assert.equal((await req(route+'reviews',{claim_id:imported.claim_id,decision:'accept',rationale:'Self review'},analyst)).status,403);
+  assert.equal((await req(route+'reviews',{claim_id:imported.claim_id,decision:'accept',rationale:'Independent review'},reviewer)).status,201);ok('self review prevented; independent review allowed');
+  assert.equal((await req(route+'sources',undefined,analyst)).status,200);assert.equal((await req(route+'sources')).status,401);ok('source diagnostics restricted to assigned analyst');
+  const retryPreview=await req(route+'imports/preview',{csv},analyst);
+  const retry=await req(route+`imports/${retryPreview.data.job_id}/commit`,{},analyst);assert.equal(retry.data.duplicates,1);ok('reimport of the same source observation does not create new evidence');
+  const badBatch='record_key,entity_key,variable_key,value,observed_at,scope_key,unit_key\nrollback-row,shelter-a,capacity_remaining,8,2026-10-14T07:00:00Z,,count\nrow-001,shelter-a,capacity_remaining,13,2026-10-14T07:00:00Z,,count';
+  const conflicting=await req(route+'imports/preview',{csv:badBatch},analyst);
+  assert.equal((await req(route+`imports/${conflicting.data.job_id}/commit`,{},analyst)).status,409);
+  assert.equal((await owner.query("SELECT record_id FROM core.records WHERE logical_record_key='import:rollback-row'")).rowCount,0);
+  assert.equal((await owner.query('SELECT status FROM workspace.import_jobs WHERE job_id=$1',[conflicting.data.job_id])).rows[0].status,'preview');ok('a conflicting import rolls back all evidence and leaves its job uncommitted');
+  assert.equal((await req(route+'checks',undefined,responder)).status,200);
+  assert.equal((await req(route+'checks')).status,401);
+  assert.equal((await req(route+'checks',undefined,analyst)).status,403);ok('assigned-check reads require the scoped responder identity');
+  await owner.query(`INSERT INTO ref.variables(variable_key,display_name,value_kind,allowed_values)
+    VALUES('surface_condition','Surface condition from registry','categorical',ARRAY['dry','wet'])`);
+  await owner.query(`INSERT INTO analysis.inventory_members(inventory_id,entity_id,variable_key)
+    SELECT inventory_id,entity_id,'surface_condition' FROM analysis.coverage_inventories CROSS JOIN core.entities
+    WHERE inventory_key='workspace-demo-coverage' AND entity_key='road-r12'`);
+  const updatedBoot=await req('/api/bootstrap');
+  assert.equal(updatedBoot.data.variables.find(v=>v.variable_key==='surface_condition').display_name,'Surface condition from registry');
+  const configured=await req(route+'overview');
+  assert(configured.data.submission_fields.some(f=>f.entity_key==='road-r12'&&f.variable_key==='surface_condition'));
+  const registryObservation={...input,client_id:'registry-variable',variable_key:'surface_condition',value:'wet'};
+  assert.equal((await req(route+'observations',registryObservation)).status,201);
+  await owner.query("DELETE FROM analysis.inventory_members WHERE variable_key='surface_condition'");
+  assert.equal((await req(route+'observations',{...registryObservation,client_id:'disabled-variable'})).status,400);ok('new DB-configured properties work without code changes; removing their inventory mapping blocks submissions');
+  await owner.query("INSERT INTO core.incidents(incident_key,name,hazard_type,data_mode,visibility) VALUES('empty-incident','Empty registered incident','flood','live','public')");
+  const empty=await req('/api/incidents/empty-incident/overview');
+  assert.equal(empty.status,200);assert.deepEqual(empty.data.cards,[]);assert.deepEqual(empty.data.entities,[]);assert.deepEqual(empty.data.submission_fields,[]);assert.deepEqual(empty.data.channels,[]);
+  ok('an empty database-backed incident returns empty collections, never demo fallback data');
+  console.log(`Integration checks passed: ${checks}`);
+  if(process.env.APP_BROWSER_TEST==='1') {
+    console.log(`Disposable browser test workspace: ${base}`);
+    console.log('Press Enter on stdin to finish and remove the disposable database.');
+    await new Promise(resolve=>{process.once('SIGINT',resolve);process.stdin.once('data',resolve);setTimeout(resolve,600000).unref();});
+  }
+} finally {
+  if(server)await new Promise(resolve=>server.close(resolve));
+  if(db)await db.close();if(owner)await owner.end();
+  await admin.query(`DROP DATABASE IF EXISTS ${scratch} WITH (FORCE)`);
+  for(const role of roles)await admin.query(`DROP ROLE ${role}`);
+  await admin.end();
+  if(dir) {
+    const relative=path.relative(path.resolve('db/.tmp'),path.resolve(dir));
+    if(!relative || relative.startsWith('..') || path.isAbsolute(relative))throw new Error('Refusing to remove a path outside the disposable test directory.');
+    await rm(dir,{recursive:true,force:true});
+  }
+}
