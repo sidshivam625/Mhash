@@ -84,3 +84,13 @@ Do not claim completion when required checks fail. Fix relevant failures within 
 - Replay/reset/debug/admin/experimental endpoints must be absent from the exposed release or protected server-side according to policy.
 - Verify clean startup, release configuration, credential handling, and the critical suite before submission.
 - Preserve the final commit ID, test/scan reports, and reproduction instructions. Document any limitation; do not manufacture confidence scores or claim comprehensive security certification.
+
+
+## 9 Database rules (added 14 Oct 2026)
+
+- Schema changes are new forward-only files in `db/migrations/`. Never edit an applied migration (the runner refuses); each new table adds its own GRANTs.
+- Evidence tables are append-only by design. Do not add UPDATE/DELETE paths, `ON CONFLICT DO UPDATE`, or trigger bypasses; correct with a new version plus a link.
+- Read through `core.records_known_at`, `analysis.latest_observation` and `ml.series_as_of`; do not query `core.records` directly for analysis, and do not compute age outside the database definition.
+- Applications connect with a least-privilege group role (`ft_collector`, `ft_engine`, `ft_api`, `ft_analyst`, `ft_admin`), never `ft_owner`. Passwords come from a secret store, never the repository (`.env` is git-ignored; `.env.example` holds dummies).
+- Run tests only against the disposable database (`docker compose run --rm test`). `docker compose down -v` deletes the data volume and needs explicit approval. Do not load fixtures into a database marked `live`.
+- Keep the database port on loopback. Do not weaken a CHECK, trigger or grant to make a test pass; report the failure.
