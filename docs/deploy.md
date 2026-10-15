@@ -1,6 +1,6 @@
 # Deploying SIGNAL from the current release branch
 
-Backend (API + database) on Google Cloud: **Cloud Run + Cloud SQL**. Frontend on **Vercel**. Deploy the same reviewed commit to both services. Run the repository's Security and build workflow before deployment.
+Backend (API + database) on Google Cloud: **Cloud Run + Cloud SQL**. Frontend on **Vercel**. Deploy the same reviewed commit to both services. Run the security release checks below before deployment.
 
 ```
 Browser -> Vercel (static React app, rewrites /api/* to Cloud Run) -> Cloud Run (Node server) -> Cloud SQL (Postgres + PostGIS)
@@ -189,7 +189,7 @@ If you attach a custom domain later, repeat step 4 with that domain.
 
 ## Security release gate
 
-- Require the **Security and build** GitHub check to pass on the exact commit being deployed. It runs the root and frontend tests, production builds, dependency audits, a tracked-file secret check, and a Docker image build.
+- On the exact commit being deployed, run `node deploy/check-repo-security.mjs`, `node frontend/scripts/check-vercel.mjs`, `npm ci`, `npm --prefix frontend ci`, `npm test`, `npm --prefix frontend test`, `npm --prefix frontend run build`, `npm audit --omit=dev --audit-level=high`, `npm --prefix frontend audit --omit=dev --audit-level=high`, and `docker build --pull --tag signal-security-check .`. Review any failures before deployment.
 - Confirm the Cloud Run revision uses the intended service account, only the four named Secret Manager secrets, `APP_SECURE_COOKIES=true`, and `APP_ORIGIN`/`PUBLIC_BASE_URL` equal to the active Vercel origin. Check the live response with `deploy/check-live.mjs` after both deployments.
 - Run the backend integration tests with two incidents and separate analyst/responder accounts, including attempts to read or review a record from the wrong incident. The API team's incident-scoping work must pass before private evidence is loaded.
 - Keep uploads and staff use limited to simulated scenarios until raw-file storage survives instance replacement and sessions, rate limits, and account revocation are shared or otherwise durable. These need API changes; deployment settings alone cannot make them reliable.
