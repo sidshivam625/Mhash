@@ -111,7 +111,7 @@ export function build(p, seed, endMs, runKey) {
       ...zones.map(z => ({ entity: z.key, variable: 'evacuation_status', med: 6, coverage: 1 })),
       ...roads.map(x => ({ entity: x.key, variable: 'accessibility', med: 20, coverage: 0.85 }))],
     profile: {
-      hazard: 'tsunami', hazard_type: 'tsunami', region: 'Japan (fictional Pacific coast)',
+      hazard: 'tsunami', hazard_type: 'tsunami', region: 'Japan (fictional Pacific coast)', time_zone: 'Asia/Tokyo',
       incident: { name: 'Offshore earthquake and tsunami', description: 'Simulated tsunami, Japan. Fictional coast, towns and agencies.' },
       orgs: {
         official: ['sim-jp-prefecture-dmo', 'Prefectural disaster management office (simulated)'], facility: ['sim-jp-shelter-ops', 'Evacuation site managers (simulated)'],

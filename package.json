@@ -7,14 +7,26 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env.app.local app/server.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/server.js",
     "setup:local": "node app/scripts/setup-local.js",
     "test": "node --test app/tests/*.test.js sim/*.test.js",
-    "test:integration": "node --env-file-if-exists=.env.app.local app/tests/integration.js",
+    "test:integration": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/tests/integration.js",
     "check": "node app/scripts/check.js",
-    "sim": "node sim/generate.js"
+    "sim": "node sim/generate.js",
+    "ai:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/scripts/ai-check.js",
+    "evidence:index": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/scripts/index-evidence.js",
+    "evidence:demo": "node --env-file-if-exists=.env app/scripts/setup-evidence-demo.js",
+    "evidence:evaluate": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/scripts/evaluate-evidence.js",
+    "routes:plan": "node --env-file-if-exists=.env --env-file-if-exists=.env.app.local app/scripts/plan-routes.js",
+    "web:install": "npm --prefix frontend install",
+    "web:dev": "npm --prefix frontend run dev",
+    "web:build": "npm --prefix frontend run build",
+    "web:test": "npm --prefix frontend test"
   },
   "dependencies": {
-    "pg": "8.23.1"
+    "@google/genai": "2.29.1",
+    "pg": "8.23.1",
+    "qrcode-generator": "2.0.4",
+    "ws": "8.22.0"
   }
 }

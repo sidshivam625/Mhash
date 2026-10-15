@@ -97,7 +97,7 @@ export function build(p, seed, endMs, runKey) {
     statuses: [...zones.map(z => ({ entity: z.key, variable: 'evacuation_status', med: 15, coverage: 1 })),
       ...roads.map(x => ({ entity: x.key, variable: 'accessibility', med: 25, coverage: 0.85 }))],
     profile: {
-      hazard: 'wildfire', hazard_type: 'wildfire', region: 'United States (fictional foothill county)',
+      hazard: 'wildfire', hazard_type: 'wildfire', region: 'United States (fictional foothill county)', time_zone: 'America/Los_Angeles',
       incident: { name: 'Cedar Ridge Fire', description: 'Simulated wildfire, United States. Fictional places and people.' },
       orgs: {
         official: ['sim-us-county-eoc', 'County emergency operations (simulated)'], facility: ['sim-us-shelter-ops', 'Shelter operators (simulated)'],

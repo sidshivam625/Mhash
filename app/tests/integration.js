@@ -4,12 +4,15 @@ import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { loadEnvFile } from 'node:process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
 import { database } from '../db.js';
 import { Workspace } from '../service.js';
 import { createApp } from '../server.js';
+import { loadConfig } from '../config.js';
+import { createAi } from '../ai/index.js';
+import { PublicFeatures } from '../features/public.js';
 
 loadEnvFile('.env');
 const suffix=randomBytes(5).toString('hex'),scratch=`ft_web_test_${suffix}`;
@@ -42,7 +45,11 @@ try {
     {token:'responder-test-key-0000000000',role:'responder',name:'Responder',actor_key:'workspace-responder',incidents:['demo-flood-01']},
     {token:'reviewer-test-key-00000000000',role:'analyst',name:'Second reviewer',actor_key:'fixture-reviewer',incidents:['demo-flood-01']}
   ];
-  server=createApp({workspace:new Workspace(db,{dataDir:dir}),accounts});server.listen(0,'127.0.0.1');await once(server,'listening');
+  const cfg=loadConfig({}),ai=createAi(cfg),workspace=new Workspace(db,{dataDir:dir});
+  let tick=0; // every call looks later than the cache window, so the shared snapshot is rebuilt after the test moves the DB clock
+  const features=new PublicFeatures({workspace,db,cfg,ai,now:()=>(tick+=60000)});
+  await mkdir(path.join(dir,'web'));await writeFile(path.join(dir,'web','index.html'),'<!doctype html><title>SIGNAL app</title>');
+  server=createApp({workspace,features,ai,cfg,accounts,rates:{write:1000,read:1000,ai:1000,login:1000},webRoot:path.join(dir,'web')});server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   async function req(route,body,cookie){const r=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();return{status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
   const route='/api/incidents/demo-flood-01/';
@@ -118,6 +125,60 @@ try {
   const empty=await req('/api/incidents/empty-incident/overview');
   assert.equal(empty.status,200);assert.deepEqual(empty.data.cards,[]);assert.deepEqual(empty.data.entities,[]);assert.deepEqual(empty.data.submission_fields,[]);assert.deepEqual(empty.data.channels,[]);
   ok('an empty database-backed incident returns empty collections, never demo fallback data');
+
+  // ---- public features, against the same database ----
+  await owner.query("UPDATE ops.clock SET fixed_at='2026-10-14T08:30:00Z'");
+  const pub='/api/incidents/demo-flood-01/';
+  const view=await req(pub+'public');assert.equal(view.status,200,JSON.stringify(view.data));
+  const roadItem=view.data.items.find(i=>i.entity_key==='road-r12'&&i.variable_key==='accessibility');
+  assert.equal(roadItem.value,'blocked');assert.equal(roadItem.observed_end,'2026-10-14T07:20:00.000Z');assert(view.data.places.some(p=>p.entity_key==='shelter-a'&&p.geometry));
+  assert.equal(view.data.features.ai.connected,false);assert.equal((await req('/api/incidents/private-incident/public')).status,404);
+  ok('public view is built from the database, hides restricted incidents, and reports that AI is not connected');
+  const ch=await req(pub+'changes?since=2026-10-14T07:00:00Z');assert.equal(ch.status,200,JSON.stringify(ch.data));
+  const roadChange=ch.data.changes.find(c=>c.entity_key==='road-r12'&&c.variable_key==='accessibility');
+  assert.equal(roadChange.kind,'changed');assert.equal(roadChange.was,'open');assert.equal(roadChange.now,'blocked');assert.match(ch.data.headline,/^Since 07:00 UTC/);
+  assert.equal((await req(pub+'changes?since=2030-01-01T00:00:00Z')).status,400);assert.equal((await req(pub+'changes')).status,400);
+  ok('whatChangedSince rebuilds what was known at the earlier time (the later observation does not leak backwards)');
+  const card=await req(pub+'cards',{entity_keys:['road-r12','shelter-a']});assert.equal(card.status,201,JSON.stringify(card.data));
+  assert.match(card.data.code,/^FF-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/);assert.equal(card.data.as_of,'2026-10-14T08:30:00.000Z');
+  assert.equal((await owner.query('SELECT count(*)::int AS n FROM workspace.share_cards')).rows[0].n,1);
+  const svg=await fetch(base+card.data.image_url.replace(base,''));assert.equal(svg.status,200);assert.match(svg.headers.get('content-type'),/image\/svg\+xml/);
+  const svgText=await svg.text();assert.match(svgText,/As of 08:30 UTC/);assert(svgText.includes(card.data.code));assert(!/<script/i.test(svgText));
+  assert.equal((await req('/api/cards/'+card.data.code)).data.status.state,'unchanged');assert.equal((await req('/api/cards/FF-AAAAAAAA')).status,404);
+  assert.equal((await req(pub+'cards',{entity_keys:['nope-1']})).status,400);assert.equal((await req(pub+'cards',{entity_keys:Array.from({length:13},(_,i)=>`k${i}`)})).status,400);
+  assert.equal((await fetch(base+'/c/'+card.data.code)).status,200);ok('share card is stored frozen, renders its own as-of time, and is compared with the live state');
+  await owner.query("UPDATE ops.clock SET fixed_at='2026-10-14T08:32:00Z'");
+  const newer=await req(route+'observations',{client_id:'card-change',entity_key:'road-r12',variable_key:'accessibility',value:'open',observed_at:'2026-10-14T08:31:00Z',scope_key:'direction=eastbound;section=bridge approach'});assert.equal(newer.status,201);
+  await owner.query("UPDATE ops.clock SET fixed_at='2026-10-14T08:33:00Z'");
+  assert.equal((await req(route+'reviews',{claim_id:newer.data.claim_id,decision:'accept',rationale:'Confirmed'},analyst)).status,201);
+  const later=await req('/api/cards/'+card.data.code);assert.equal(later.data.status.state,'changed');
+  assert.match(later.data.status.headline,/^This is our 08:30 UTC card\. 1 of \d+ items? has changed since\./);
+  const own=await req(pub+'rumor-check',{text:`Forwarded: see ${card.data.code.toLowerCase()} everything is fine`});
+  assert.equal(own.status,200);assert.equal(own.data.extraction,'card');assert.equal(own.data.own_card.state,'changed');assert.match(own.data.headline,/08:30 UTC card/);
+  ok('rumorCheck recognises our own old card in forwarded text and says what changed since');
+  const claim=await req(pub+'rumor-check',{text:'Road R12 (fictional) is blocked since morning. Shelter A (fictional) is full.'});
+  assert.equal(claim.status,200,JSON.stringify(claim.data));assert.equal(claim.data.extraction,'rules');
+  assert(claim.data.claims.length>=1);for(const c of claim.data.claims)assert(!/\b(true|false|fake|hoax)\b/i.test(c.explanation));
+  assert.equal((await req(pub+'rumor-check',{image:{mime:'image/png',data:'AAAA'}})).status,422);assert.equal((await req(pub+'rumor-check',{})).status,400);
+  ok('rumorCheck compares claims to evidence without ruling true/false, and refuses screenshots when AI is off');
+  const why=await req(pub+'explain',{entity_key:'road-r12',variable_key:'accessibility',scope_key:roadItem.scope_key});
+  assert.equal(why.status,200,JSON.stringify(why.data));assert.equal(why.data.mode,'template');assert.match(why.data.text,/\[1\]/);assert(why.data.facts.length>=3);
+  assert.equal((await req(pub+'explain',{entity_key:'nope',variable_key:'accessibility'})).status,404);
+  const brief=await req(pub+'brief',{places:['road-r12'],since:'2026-10-14T07:00:00Z'});assert.equal(brief.status,200);assert.match(brief.data.text,/road|Road/i);
+  const ask=await req(pub+'ask',{question:'What is the status of Shelter A (fictional)?'});assert.equal(ask.status,200);assert.equal(ask.data.mode,'rules');assert.match(ask.data.answer,/Shelter A/);
+  ok('explainWhy, briefMe and ask answer from evidence with no model connected');
+  const sil=await req(pub+'silence');assert.equal(sil.status,200);assert(Array.isArray(sil.data.silent)&&Array.isArray(sil.data.feeds));
+  assert(sil.data.silent.some(s=>s.cause==='never_reported'));ok('silenceCard lists never-reported properties and names the cause');
+  await owner.query(`INSERT INTO core.entities(entity_key,entity_type,name,data_mode,geom,geometry_basis)
+    VALUES('zone-test','evacuation_zone','Test village','synthetic',ST_SetSRID(ST_Buffer(ST_MakePoint(0.098,0.098),0.002),4326),'prepared_demo_asset')`);
+  await owner.query("INSERT INTO core.entity_incidents(entity_id,incident_id) SELECT e.entity_id,i.incident_id FROM core.entities e,core.incidents i WHERE e.entity_key='zone-test' AND i.incident_key='demo-flood-01'");
+  const opts=await req(pub+'routes');assert(opts.data.options.from.some(z=>z.entity_key==='zone-test')&&opts.data.options.to.some(s=>s.entity_key==='shelter-a'));
+  const routed=await req(pub+'routes?from=zone-test&to=shelter-a');assert.equal(routed.status,200,JSON.stringify(routed.data));
+  assert.equal(routed.data.method,'corridor');assert(routed.data.segments.some(s=>s.entity_key==='road-r12'));
+  assert(routed.data.lines.some(l=>/relies on a road report/.test(l)));assert(!/\bsafe\b/i.test(routed.data.lines.join(' ')));
+  assert.equal((await req(pub+'routes?from=zone-test&to=zone-test')).status,404);ok('routeShelfLife lists tracked roads with the age of their newest evidence and never says safe');
+  assert.equal((await fetch(base+pub+'cards',{method:'POST',headers:{Origin:'https://evil.example','Content-Type':'application/json'},body:'{}'})).status,403);
+  assert.equal((await owner.query('SELECT count(*)::int AS n FROM workspace.ai_usage')).rows[0].n,0);ok('public writes are same-origin only and no AI usage is logged when no model is connected');
   console.log(`Integration checks passed: ${checks}`);
   if(process.env.APP_BROWSER_TEST==='1') {
     console.log(`Disposable browser test workspace: ${base}`);

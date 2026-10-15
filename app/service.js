@@ -3,11 +3,17 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { one } from './db.js';
 import { fail, str, hash, instant, observation, mapCsv, object } from './validation.js';
+import { searchPassages, comparePassages, queryEmbedding } from './features/evidence-search.js';
 
-const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
+export const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
 const accepted = c => ['accepted','not_required'].includes(c.review_state);
 export class Workspace {
-  constructor(db, { dataDir = '.data' } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); }
+  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC', ai = null } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; this.ai = ai; }
+  // Presentation settings for an incident. A missing row means "use the deployment defaults".
+  async settings(c, incident) {
+    const row = await one(c,'SELECT time_zone, default_language, silence_factor FROM workspace.incident_settings WHERE incident_id=$1',[incident.incident_id]);
+    return { time_zone: row?.time_zone ?? this.defaultTimeZone, default_language: row?.default_language ?? 'en', silence_factor: row?.silence_factor ?? null };
+  }
   async incident(c, key, user) {
     const i = await one(c,'SELECT * FROM core.incidents WHERE incident_key=$1',[key]);
     if (!i || (i.visibility !== 'public' && !user?.incidents.includes(key))) fail('Incident not found.',404);
@@ -58,6 +64,37 @@ export class Workspace {
     if(supplied) this.permitted(user,key,['analyst']);
     return this.db.transaction('read',async c => {
       const incident = await this.incident(c,key,user), cutoff = await this.cutoff(c,supplied);
+      return this.snapshot(c,incident,cutoff,user);
+    });
+  }
+  async evidenceSearch(key,{query='',similarTo=null,asOf=null,includeMeaning=false}={},user) {
+    this.permitted(user,key,['analyst','responder']);
+    if(asOf) this.permitted(user,key,['analyst']);
+    if(typeof query!=='string' || query.length>240) fail('Search text must be at most 240 characters.');
+    if(similarTo!==null && (!Number.isSafeInteger(similarTo) || similarTo<=0)) fail('Choose a valid report.');
+    // Vertex may take seconds on a cold request; keep that network wait outside a database transaction.
+    const precomputedEmbedding=includeMeaning && similarTo===null && typeof query==='string' && query.trim()
+      ? await queryEmbedding(this.ai,query.trim()) : undefined;
+    return this.db.transaction('read',async c=>{
+      const incident=await this.incident(c,key,user),cutoff=await this.cutoff(c,asOf);
+      return searchPassages(c,{mode:modeOf(incident),incidentId:incident.incident_id,cutoff,
+        query,sourceClaimId:similarTo,ai:this.ai,includeMeaning,precomputedEmbedding});
+    });
+  }
+  async evidenceCompare(key,{left,right,asOf=null},user) {
+    this.permitted(user,key,['analyst','responder']);
+    if(asOf) this.permitted(user,key,['analyst']);
+    return this.db.transaction('read',async c=>{
+      const incident=await this.incident(c,key,user),cutoff=await this.cutoff(c,asOf);
+      return comparePassages(c,{mode:modeOf(incident),incidentId:incident.incident_id,cutoff,
+        leftId:left,rightId:right});
+    });
+  }
+  // The state of an incident as it was KNOWN at `cutoff`. Every public feature (changes, cards, routes, silence)
+  // is built on this one function so they cannot disagree about what is fresh.
+  async snapshot(c, incident, cutoff, user) {
+    const key = incident.incident_key;
+    {
       const {rows:evidence,truncated} = await this.evidence(c,incident,cutoff);
       const assets = (await c.query(`SELECT e.entity_key,e.name,e.entity_type,ST_AsGeoJSON(e.geom)::json AS geometry,
         m.variable_key FROM analysis.coverage_inventories i JOIN analysis.inventory_members m USING(inventory_id)
@@ -121,9 +158,9 @@ export class Workspace {
           verified_origins:latest.verified_origin_count,rule:rule ?? null,evidence_count:claims.length,
           expired:!!current?.expires_at && current.expires_at<=cutoff});
       }
-      return {incident:{incident_key:key,name:incident.name,data_mode:incident.data_mode},cutoff,cards,entities,submission_fields,channels,replay_range,evidence,truncated:truncated||groups.size>100,
+      return {incident:{incident_key:key,name:incident.name,data_mode:incident.data_mode},cutoff,time_zone:(await this.settings(c,incident)).time_zone,cards,entities,submission_fields,channels,replay_range,evidence,truncated:truncated||groups.size>100,
         coverage:{tracked_properties:assets.length,complete_inventory:assets.length>0},model_status:'not_connected'};
-    });
+    }
   }
   async channel(c, incident, channel) {
     const d=await one(c,`SELECT d.* FROM workspace.incident_channels w JOIN core.datasets d USING(dataset_id)
