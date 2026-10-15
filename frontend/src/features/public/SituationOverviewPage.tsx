@@ -73,44 +73,57 @@ export const SituationOverviewPage: React.FC<SituationOverviewPageProps> = ({
         </div>
       </div>
 
-      {/* Metric Cards Row (Inspired by Reference A: Raahat Header Metrics) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 'var(--space-3)' }}>
-        <MetricCard
-          label="Active Advisories"
-          value="04"
-          subtext="Official Agency Bulletins"
-          icon={FileText}
-          accentColor="#0284c7"
-          iconBgColor="rgba(2, 132, 199, 0.12)"
-        />
-        <MetricCard
-          label="Needs Reconfirmation"
-          value="06"
-          subtext="Pre-surge observations"
-          icon={Clock}
-          accentColor="#f59e0b"
-          iconBgColor="rgba(245, 158, 11, 0.12)"
-        />
-        <MetricCard
-          label="Unresolved Conflicts"
-          value="02"
-          subtext="Version or route disputes"
-          icon={AlertTriangle}
-          accentColor="#ef4444"
-          iconBgColor="rgba(239, 68, 68, 0.14)"
-        />
-        <MetricCard
-          label="Available Shelters"
-          value="47"
-          subtext="Active Intake Capacity"
-          icon={ShieldCheck}
-          accentColor="#10b981"
-          iconBgColor="rgba(16, 185, 129, 0.12)"
-        />
+      {/* Metric Cards Row with Clear Illustrative Demo Labelling */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Operational Indicator Preview
+          </span>
+          <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', padding: '1px 6px', backgroundColor: 'var(--color-bg-surface-elevated)', borderRadius: 'var(--radius-xs)', border: '1px solid var(--color-border)' }}>
+            Illustrative Demo Sample
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 'var(--space-3)' }}>
+          <MetricCard
+            label="Active Advisories"
+            value="04"
+            subtext="Illustrative agency bulletins (demo)"
+            icon={FileText}
+            accentColor="#0284c7"
+            iconBgColor="rgba(2, 132, 199, 0.12)"
+          />
+          <MetricCard
+            label="Needs Reconfirmation"
+            value="06"
+            subtext="Pre-surge observations (demo sample)"
+            icon={Clock}
+            accentColor="#f59e0b"
+            iconBgColor="rgba(245, 158, 11, 0.12)"
+          />
+          <MetricCard
+            label="Unresolved Conflicts"
+            value="02"
+            subtext="Contested version claims (demo sample)"
+            icon={AlertTriangle}
+            accentColor="#ef4444"
+            iconBgColor="rgba(239, 68, 68, 0.14)"
+          />
+          <MetricCard
+            label="Available Shelters"
+            value="47"
+            subtext="Sample intake capacity (demo)"
+            icon={ShieldCheck}
+            accentColor="#10b981"
+            iconBgColor="rgba(16, 185, 129, 0.12)"
+          />
+        </div>
+        <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '1px' }}>
+          * Illustrative demo metrics. Live automated totals require connected agency bulletin and shelter occupancy telemetry feeds.
+        </div>
       </div>
 
-      {/* Main Map-First Layout (Inspired by Reference A: Large Central Map + Critical Updates Panel) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(360px, 1fr)', gap: 'var(--space-5)' }}>
+      {/* Main Map-First Layout (Responsive situation-grid) */}
+      <div className="situation-grid" style={{ display: 'grid', gap: 'var(--space-5)' }}>
         {/* Map Command Card */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
           <div className="card-header">

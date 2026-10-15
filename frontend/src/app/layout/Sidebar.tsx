@@ -59,6 +59,7 @@ export const Sidebar: React.FC = () => {
 
   return (
     <aside
+      className="app-sidebar"
       style={{
         width: 'var(--sidebar-width)',
         backgroundColor: 'var(--color-bg-surface)',

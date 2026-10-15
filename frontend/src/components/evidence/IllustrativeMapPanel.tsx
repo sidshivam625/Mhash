@@ -1,21 +1,13 @@
-import React, { useState } from 'react';
-import { Info, Layers, List, ZoomIn, ZoomOut, Compass, Eye } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Layers, List, ZoomIn, ZoomOut, Compass, Eye, Globe } from 'lucide-react';
 import { StatusBadge } from '../ui/StatusBadge';
+import { MapLibreCanvas } from './map/MapLibreCanvas';
+import { SimulatedMapCanvas } from './map/SimulatedMapCanvas';
+import { MapFeature, MapLayerMode, MapFeatureFilter, MapController } from './map/MapTypes';
 
-export interface MapFeature {
-  id: string;
-  name: string;
-  property: string;
-  value: string;
-  status: 'supported' | 'ageing' | 'contested' | 'delayed';
-  severityLevel: 'green' | 'amber' | 'red' | 'blue';
-  x: string;
-  y: string;
-  type: 'shelter' | 'hazard' | 'road' | 'telemetry' | 'unit';
-  details: string;
-}
+export type { MapFeature, MapLayerMode, MapFeatureFilter };
 
-const MOCK_MAP_FEATURES: MapFeature[] = [
+export const MOCK_MAP_FEATURES: MapFeature[] = [
   {
     id: 'ev-road-01',
     name: 'Route R-12 (KM 14-22)',
@@ -26,7 +18,9 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '30%',
     y: '54%',
     type: 'road',
-    details: 'Reported passable prior to 10:20 water surge. Requires fresh field reconfirmation.'
+    details: 'Reported passable prior to 10:20 water surge. Requires fresh field reconfirmation.',
+    coordinates: [141.285, 38.420],
+    isSyntheticLocation: true
   },
   {
     id: 'ev-warning-03',
@@ -38,7 +32,9 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '46%',
     y: '32%',
     type: 'hazard',
-    details: 'Multiple active bulletin revisions without explicit revocation chain.'
+    details: 'Multiple active bulletin revisions without explicit revocation chain.',
+    coordinates: [141.320, 38.440],
+    isSyntheticLocation: true
   },
   {
     id: 'ev-shelter-02',
@@ -50,7 +46,9 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '18%',
     y: '34%',
     type: 'shelter',
-    details: 'Direct coordinator headcount confirms 18 beds available. Road passability to site is separate.'
+    details: 'Direct coordinator headcount confirms 18 beds available. Road passability to site is separate.',
+    coordinates: [141.250, 38.445],
+    isSyntheticLocation: true
   },
   {
     id: 'ev-bridge-04',
@@ -62,7 +60,9 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '62%',
     y: '65%',
     type: 'hazard',
-    details: 'Telemetry ST-99 reports deck overtopped; physical barrier verification active.'
+    details: 'Telemetry ST-99 reports deck overtopped; physical barrier verification active.',
+    coordinates: [141.305, 38.415],
+    isSyntheticLocation: true
   },
   {
     id: 'ev-power-05',
@@ -74,7 +74,9 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '75%',
     y: '25%',
     type: 'telemetry',
-    details: 'SCADA heartbeat missed for 22 min. Last known state: Feeder 2 tripped.'
+    details: 'SCADA heartbeat missed for 22 min. Last known state: Feeder 2 tripped.',
+    coordinates: [141.265, 38.455],
+    isSyntheticLocation: true
   },
   {
     id: 'unit-4-pos',
@@ -86,95 +88,239 @@ const MOCK_MAP_FEATURES: MapFeature[] = [
     x: '52%',
     y: '58%',
     type: 'unit',
-    details: 'Assigned to verify physical barrier status on west bridgehead.'
+    details: 'Assigned to verify physical barrier status on west bridgehead.',
+    coordinates: [141.295, 38.418],
+    isSyntheticLocation: true
   }
 ];
 
-interface IllustrativeMapPanelProps {
+export interface IllustrativeMapPanelProps {
   onSelectFeature?: (featureId: string) => void;
   selectedFeatureId?: string | null;
   height?: string;
   showLayers?: boolean;
+  features?: MapFeature[];
 }
 
 export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
   onSelectFeature,
   selectedFeatureId,
-  height = '360px',
-  showLayers = true
+  height = '500px',
+  showLayers = true,
+  features = MOCK_MAP_FEATURES
 }) => {
-  const [mapMode, setMapMode] = useState<'terrain' | 'satellite' | 'inundation'>('terrain');
-  const [activeLayer, setActiveLayer] = useState<'all' | 'shelters' | 'hazards' | 'roads'>('all');
+  const [mapMode, setMapMode] = useState<MapLayerMode>('terrain');
+  const [lastBaseMode, setLastBaseMode] = useState<'terrain' | 'satellite'>('terrain');
+  const [activeFilter, setActiveFilter] = useState<MapFeatureFilter>('all');
   const [viewFormat, setViewFormat] = useState<'map' | 'list'>('map');
+  const [rendererEngine, setRendererEngine] = useState<'maplibre' | 'simulated'>('maplibre');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [hoveredFeature, setHoveredFeature] = useState<MapFeature | null>(null);
+  const [engineFallbackNotice, setEngineFallbackNotice] = useState<string | null>(null);
 
-  const selectedFeature = MOCK_MAP_FEATURES.find((f) => f.id === selectedFeatureId) || MOCK_MAP_FEATURES[0];
+  const mapControllerRef = useRef<MapController | null>(null);
+  const currentGisZoomRef = useRef<number>(11.5);
 
-  const filteredFeatures = MOCK_MAP_FEATURES.filter((f) => {
-    if (activeLayer === 'shelters') return f.type === 'shelter';
-    if (activeLayer === 'hazards') return f.type === 'hazard';
-    if (activeLayer === 'roads') return f.type === 'road';
+  const handleZoomIn = () => {
+    if (rendererEngine === 'maplibre' && mapControllerRef.current) {
+      mapControllerRef.current.zoomIn();
+      const z = mapControllerRef.current.getZoom();
+      currentGisZoomRef.current = z;
+      setZoomLevel(Math.min(Math.max(1.0 + (z - 11.5) * 0.1, 0.85), 1.45));
+    } else {
+      setZoomLevel((z) => Math.min(z + 0.15, 1.45));
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (rendererEngine === 'maplibre' && mapControllerRef.current) {
+      mapControllerRef.current.zoomOut();
+      const z = mapControllerRef.current.getZoom();
+      currentGisZoomRef.current = z;
+      setZoomLevel(Math.min(Math.max(1.0 + (z - 11.5) * 0.1, 0.85), 1.45));
+    } else {
+      setZoomLevel((z) => Math.max(z - 0.15, 0.85));
+    }
+  };
+
+  const handleResetView = () => {
+    if (rendererEngine === 'maplibre' && mapControllerRef.current) {
+      mapControllerRef.current.resetView();
+      currentGisZoomRef.current = 11.5;
+    }
+    setZoomLevel(1);
+  };
+
+  const selectedFeature = features.find((f) => f.id === selectedFeatureId);
+
+  const filteredFeatures = features.filter((f) => {
+    if (activeFilter === 'shelters') return f.type === 'shelter';
+    if (activeFilter === 'hazards') return f.type === 'hazard';
+    if (activeFilter === 'roads') return f.type === 'road';
     return true;
   });
 
+  const handleMapError = (error: Error) => {
+    console.warn('MapLibre GL reported error, fallback enabled:', error.message);
+    setEngineFallbackNotice('Tile network unreachable. Fallback to vector model enabled.');
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-      {/* Top Map Header & Layer Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+      {/* Restrained Map Header & Controls Toolbar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 'var(--space-2)',
+          paddingBottom: '2px'
+        }}
+      >
+        {/* Layer Mode & Feature Filter Segmented Controls */}
         {showLayers && (
-          <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', alignItems: 'center' }}>
-            <div style={{ display: 'flex', gap: '4px', backgroundColor: 'var(--color-bg-surface-subtle)', padding: '3px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', alignItems: 'center' }}>
+            {/* Base Layer Switcher */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '1px',
+                backgroundColor: 'var(--color-bg-surface-subtle)',
+                padding: '2px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--color-border)'
+              }}
+            >
               <button
-                onClick={() => setMapMode('terrain')}
-                className={`btn btn-sm ${mapMode === 'terrain' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => {
+                  setLastBaseMode('terrain');
+                  setMapMode('terrain');
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: mapMode === 'terrain' ? '600' : 'normal',
+                  backgroundColor: mapMode === 'terrain' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: mapMode === 'terrain' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                  border: mapMode === 'terrain' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
-                Terrain Base
+                Terrain
               </button>
               <button
-                onClick={() => setMapMode('satellite')}
-                className={`btn btn-sm ${mapMode === 'satellite' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => {
+                  setLastBaseMode('satellite');
+                  setMapMode('satellite');
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: mapMode === 'satellite' ? '600' : 'normal',
+                  backgroundColor: mapMode === 'satellite' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: mapMode === 'satellite' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                  border: mapMode === 'satellite' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
-                Satellite Layer
+                Satellite
               </button>
               <button
-                onClick={() => setMapMode('inundation')}
-                className={`btn btn-sm ${mapMode === 'inundation' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => {
+                  setMapMode((prev) => (prev === 'inundation' ? lastBaseMode : 'inundation'));
+                }}
+                title={mapMode === 'inundation' ? 'Click to toggle off surge overlay' : 'Toggle coastal water surge hazard overlay'}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: mapMode === 'inundation' ? '600' : 'normal',
+                  backgroundColor: mapMode === 'inundation' ? 'rgba(239, 68, 68, 0.15)' : 'transparent',
+                  color: mapMode === 'inundation' ? '#ef4444' : 'var(--color-text-secondary)',
+                  border: mapMode === 'inundation' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid transparent',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
               >
-                Surge & Inundation
+                {mapMode === 'inundation' && (
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
+                )}
+                Surge Zone
               </button>
             </div>
 
-            {/* Feature Category Filter */}
-            <div style={{ display: 'flex', gap: '4px', backgroundColor: 'var(--color-bg-surface-subtle)', padding: '3px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+            {/* Feature Filter Switcher */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '1px',
+                backgroundColor: 'var(--color-bg-surface-subtle)',
+                padding: '2px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--color-border)'
+              }}
+            >
               <button
-                onClick={() => setActiveLayer('all')}
-                className={`btn btn-sm ${activeLayer === 'all' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => setActiveFilter('all')}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: activeFilter === 'all' ? '600' : 'normal',
+                  backgroundColor: activeFilter === 'all' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: activeFilter === 'all' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  border: activeFilter === 'all' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
-                All Features
+                All Features ({features.length})
               </button>
               <button
-                onClick={() => setActiveLayer('shelters')}
-                className={`btn btn-sm ${activeLayer === 'shelters' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => setActiveFilter('shelters')}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: activeFilter === 'shelters' ? '600' : 'normal',
+                  backgroundColor: activeFilter === 'shelters' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: activeFilter === 'shelters' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  border: activeFilter === 'shelters' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
                 Shelters
               </button>
               <button
-                onClick={() => setActiveLayer('hazards')}
-                className={`btn btn-sm ${activeLayer === 'hazards' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => setActiveFilter('hazards')}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: activeFilter === 'hazards' ? '600' : 'normal',
+                  backgroundColor: activeFilter === 'hazards' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: activeFilter === 'hazards' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  border: activeFilter === 'hazards' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
                 Hazards
               </button>
               <button
-                onClick={() => setActiveLayer('roads')}
-                className={`btn btn-sm ${activeLayer === 'roads' ? 'btn-primary' : ''}`}
-                style={{ fontSize: '11px', padding: '3px 8px' }}
+                onClick={() => setActiveFilter('roads')}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 'var(--radius-xs)',
+                  fontSize: '11px',
+                  fontWeight: activeFilter === 'roads' ? '600' : 'normal',
+                  backgroundColor: activeFilter === 'roads' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                  color: activeFilter === 'roads' ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                  border: activeFilter === 'roads' ? '1px solid var(--color-border)' : '1px solid transparent',
+                  cursor: 'pointer'
+                }}
               >
                 Roads
               </button>
@@ -182,371 +328,243 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
           </div>
         )}
 
+        {/* View Toggle, Engine Selector & Zoom Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <div style={{ display: 'flex', gap: '4px', backgroundColor: 'var(--color-bg-surface-subtle)', padding: '3px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+          {/* Renderer Engine Selector (MapLibre GIS vs Simulated Vector Model) */}
+          <div
+            style={{
+              display: 'flex',
+              gap: '1px',
+              backgroundColor: 'var(--color-bg-surface-subtle)',
+              padding: '2px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--color-border)'
+            }}
+          >
+            <button
+              onClick={() => setRendererEngine('maplibre')}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 'var(--radius-xs)',
+                fontSize: '11px',
+                fontWeight: rendererEngine === 'maplibre' ? '600' : 'normal',
+                backgroundColor: rendererEngine === 'maplibre' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                color: rendererEngine === 'maplibre' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                border: rendererEngine === 'maplibre' ? '1px solid var(--color-border)' : '1px solid transparent',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
+              title="MapLibre GL Interactive GIS View"
+            >
+              <Globe size={11} />
+              <span>MapLibre GIS</span>
+            </button>
+            <button
+              onClick={() => {
+                if (mapControllerRef.current) {
+                  const z = mapControllerRef.current.getZoom();
+                  setZoomLevel(Math.min(Math.max(1.0 + (z - 11.5) * 0.1, 0.85), 1.45));
+                }
+                setRendererEngine('simulated');
+              }}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 'var(--radius-xs)',
+                fontSize: '11px',
+                fontWeight: rendererEngine === 'simulated' ? '600' : 'normal',
+                backgroundColor: rendererEngine === 'simulated' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                color: rendererEngine === 'simulated' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                border: rendererEngine === 'simulated' ? '1px solid var(--color-border)' : '1px solid transparent',
+                cursor: 'pointer'
+              }}
+              title="Synthetic Vector Wireframe View"
+            >
+              <span>Vector</span>
+            </button>
+          </div>
+
+          {/* Zoom Buttons (Operates active MapLibre GIS or Simulated renderer) */}
+          {viewFormat === 'map' && (
+            <div
+              style={{
+                display: 'flex',
+                gap: '1px',
+                backgroundColor: 'var(--color-bg-surface-subtle)',
+                padding: '2px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--color-border)'
+              }}
+            >
+              <button
+                onClick={handleZoomIn}
+                style={{
+                  padding: '3px 6px',
+                  borderRadius: 'var(--radius-xs)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--color-text-secondary)',
+                  cursor: 'pointer'
+                }}
+                title="Zoom In"
+                aria-label="Zoom in"
+              >
+                <ZoomIn size={13} />
+              </button>
+              <button
+                onClick={handleZoomOut}
+                style={{
+                  padding: '3px 6px',
+                  borderRadius: 'var(--radius-xs)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--color-text-secondary)',
+                  cursor: 'pointer'
+                }}
+                title="Zoom Out"
+                aria-label="Zoom out"
+              >
+                <ZoomOut size={13} />
+              </button>
+              <button
+                onClick={handleResetView}
+                style={{
+                  padding: '3px 6px',
+                  borderRadius: 'var(--radius-xs)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--color-text-muted)',
+                  cursor: 'pointer'
+                }}
+                title="Reset View"
+                aria-label="Reset viewport"
+              >
+                <Compass size={13} />
+              </button>
+            </div>
+          )}
+
+          {/* Accessible Table Fallback Toggle */}
+          <div
+            style={{
+              display: 'flex',
+              gap: '1px',
+              backgroundColor: 'var(--color-bg-surface-subtle)',
+              padding: '2px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--color-border)'
+            }}
+          >
             <button
               onClick={() => setViewFormat('map')}
-              className={`btn btn-sm ${viewFormat === 'map' ? 'btn-primary' : ''}`}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 'var(--radius-xs)',
+                fontSize: '11px',
+                fontWeight: viewFormat === 'map' ? '600' : 'normal',
+                backgroundColor: viewFormat === 'map' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                color: viewFormat === 'map' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                border: viewFormat === 'map' ? '1px solid var(--color-border)' : '1px solid transparent',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
               aria-label="Map spatial view"
             >
-              <Layers size={13} />
+              <Layers size={12} />
               <span>Map View</span>
             </button>
             <button
               onClick={() => setViewFormat('list')}
-              className={`btn btn-sm ${viewFormat === 'list' ? 'btn-primary' : ''}`}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 'var(--radius-xs)',
+                fontSize: '11px',
+                fontWeight: viewFormat === 'list' ? '600' : 'normal',
+                backgroundColor: viewFormat === 'list' ? 'var(--color-bg-surface-elevated)' : 'transparent',
+                color: viewFormat === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                border: viewFormat === 'list' ? '1px solid var(--color-border)' : '1px solid transparent',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
               aria-label="Accessible list view"
             >
-              <List size={13} />
+              <List size={12} />
               <span>Accessible Table</span>
             </button>
           </div>
         </div>
       </div>
 
-      {viewFormat === 'map' ? (
+      {engineFallbackNotice && (
         <div
           style={{
-            height,
-            position: 'relative',
-            overflow: 'hidden',
-            backgroundColor: 'var(--map-bg)',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid var(--color-border)',
-            backgroundImage: `
-              linear-gradient(35deg, transparent 48%, var(--map-grid-color) 49%, var(--map-grid-color) 50%, transparent 51%),
-              linear-gradient(120deg, transparent 48%, var(--map-grid-color) 49%, var(--map-grid-color) 50%, transparent 51%)
-            `,
-            backgroundSize: '120px 80px, 160px 140px',
-            transform: `scale(${zoomLevel})`,
-            transformOrigin: 'center center',
-            transition: 'transform var(--transition-normal)'
+            padding: '4px 10px',
+            backgroundColor: 'var(--status-ageing-bg)',
+            border: '1px solid var(--status-ageing-border)',
+            borderRadius: 'var(--radius-xs)',
+            fontSize: '11px',
+            color: 'var(--status-ageing-text)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
           }}
-          role="img"
-          aria-label="Geospatial tactical command map showing disaster infrastructure and evidence points"
         >
-          {/* Maritime Water Body */}
-          <div
-            style={{
-              position: 'absolute',
-              right: '-50px',
-              top: '-40px',
-              width: '48%',
-              height: '140%',
-              backgroundColor: 'var(--map-water-color)',
-              transform: 'rotate(7deg)',
-              borderLeft: mapMode === 'inundation' ? '3px solid #f87171' : '3px solid #38bdf8',
-              borderRadius: '45% 0 0 50%',
-              opacity: 0.95
-            }}
-          />
-
-          {/* Inundation Surge Overlay Polygon */}
-          {mapMode === 'inundation' && (
-            <div
-              style={{
-                position: 'absolute',
-                left: '24%',
-                top: '40%',
-                width: '45%',
-                height: '45%',
-                backgroundColor: 'rgba(239, 68, 68, 0.22)',
-                border: '2px dashed #f87171',
-                borderRadius: '60% 40% 70% 30% / 50% 60% 40% 50%',
-                pointerEvents: 'none',
-                animation: 'radarPulse 3s infinite'
-              }}
-            >
-              <span style={{ position: 'absolute', right: '15px', top: '15px', fontSize: '9px', fontWeight: 'bold', color: '#f87171', textTransform: 'uppercase' }}>
-                Active Surge Inundation Zone
-              </span>
-            </div>
-          )}
-
-          {/* Land Mass Polygon */}
-          <div
-            style={{
-              position: 'absolute',
-              left: '5%',
-              top: '10%',
-              width: '64%',
-              height: '78%',
-              backgroundColor: 'var(--map-land-color)',
-              clipPath: 'polygon(6% 8%, 56% 0%, 84% 18%, 100% 48%, 86% 76%, 60% 96%, 18% 82%, 0 52%)',
-              opacity: mapMode === 'satellite' ? 0.7 : 0.88,
-              border: '1px solid var(--color-border)'
-            }}
-          />
-
-          {/* Roads & Causeway Grid */}
-          <div
-            style={{
-              position: 'absolute',
-              left: '8%',
-              top: '52%',
-              width: '72%',
-              height: '5px',
-              backgroundColor: 'var(--map-road-color)',
-              borderRadius: '4px',
-              transform: 'rotate(-16deg)',
-              boxShadow: '0 0 6px var(--map-road-glow)'
-            }}
-            title="Route R-12 Arterial Highway"
-          />
-          <div
-            style={{
-              position: 'absolute',
-              left: '18%',
-              top: '22%',
-              width: '56%',
-              height: '4px',
-              backgroundColor: 'var(--map-road-color)',
-              borderRadius: '4px',
-              transform: 'rotate(32deg)'
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              left: '42%',
-              top: '20%',
-              width: '48%',
-              height: '4px',
-              backgroundColor: 'var(--map-road-color)',
-              borderRadius: '4px',
-              transform: 'rotate(78deg)'
-            }}
-          />
-
-          {/* Region Text Labels */}
-          <span style={{ position: 'absolute', left: '8%', top: '14%', backgroundColor: 'var(--color-bg-surface)', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-xs)' }}>
-            NORTH DISTRICT
-          </span>
-          <span style={{ position: 'absolute', left: '30%', top: '82%', backgroundColor: 'var(--color-bg-surface)', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-xs)' }}>
-            COASTAL SECTOR A
-          </span>
-          <span style={{ position: 'absolute', right: '10%', top: '18%', backgroundColor: 'var(--color-bg-surface)', padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', color: 'var(--color-accent-blue)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-xs)' }}>
-            MARITIME INSHORE
-          </span>
-
-          {/* Floating Zoom & Compass Controls */}
-          <div style={{ position: 'absolute', right: '14px', top: '14px', display: 'flex', flexDirection: 'column', gap: '4px', zIndex: 15 }}>
-            <button
-              onClick={() => setZoomLevel((z) => Math.min(1.4, z + 0.1))}
-              className="btn btn-sm"
-              style={{ padding: '6px', backgroundColor: 'var(--color-bg-surface)', color: 'var(--color-text-primary)' }}
-              title="Zoom In"
-              aria-label="Zoom In"
-            >
-              <ZoomIn size={14} />
-            </button>
-            <button
-              onClick={() => setZoomLevel((z) => Math.max(0.9, z - 0.1))}
-              className="btn btn-sm"
-              style={{ padding: '6px', backgroundColor: 'var(--color-bg-surface)', color: 'var(--color-text-primary)' }}
-              title="Zoom Out"
-              aria-label="Zoom Out"
-            >
-              <ZoomOut size={14} />
-            </button>
-            <button
-              onClick={() => setZoomLevel(1)}
-              className="btn btn-sm"
-              style={{ padding: '6px', backgroundColor: 'var(--color-bg-surface)', color: 'var(--color-text-primary)' }}
-              title="Reset View"
-              aria-label="Reset Map View"
-            >
-              <Compass size={14} />
-            </button>
-          </div>
-
-          {/* Interactive Feature Pins */}
-          {filteredFeatures.map((pt) => {
-            const isSelected = (selectedFeatureId || selectedFeature?.id) === pt.id;
-            const isHovered = hoveredFeature?.id === pt.id;
-
-            let pinBg = '#0d9488'; // default teal
-            let pinSymbol = '✓';
-
-            if (pt.type === 'hazard') {
-              pinBg = '#ef4444';
-              pinSymbol = '!';
-            } else if (pt.type === 'road') {
-              pinBg = '#f59e0b';
-              pinSymbol = '◷';
-            } else if (pt.type === 'shelter') {
-              pinBg = '#10b981';
-              pinSymbol = '⌂';
-            } else if (pt.type === 'unit') {
-              pinBg = '#0284c7';
-              pinSymbol = '↗';
-            } else if (pt.type === 'telemetry') {
-              pinBg = '#8b5cf6';
-              pinSymbol = '⌁';
-            }
-
-            return (
-              <div
-                key={pt.id}
-                style={{
-                  position: 'absolute',
-                  left: pt.x,
-                  top: pt.y,
-                  transform: 'translate(-50%, -50%)',
-                  zIndex: isSelected ? 30 : 20
-                }}
-              >
-                <button
-                  onClick={() => onSelectFeature?.(pt.id)}
-                  onMouseEnter={() => setHoveredFeature(pt)}
-                  onMouseLeave={() => setHoveredFeature(null)}
-                  style={{
-                    border: 'none',
-                    background: 'none',
-                    cursor: 'pointer',
-                    padding: 0,
-                    position: 'relative'
-                  }}
-                  aria-label={`${pt.name}: ${pt.property} is ${pt.value}`}
-                >
-                  {/* Radar pulse ring for critical / selected pins */}
-                  {(isSelected || pt.severityLevel === 'red') && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: '-6px',
-                        borderRadius: '50%',
-                        backgroundColor: pinBg,
-                        opacity: 0.4
-                      }}
-                      className="radar-ping"
-                    />
-                  )}
-
-                  <div
-                    style={{
-                      width: isSelected ? '34px' : '28px',
-                      height: isSelected ? '34px' : '28px',
-                      borderRadius: '50% 50% 50% 4px',
-                      transform: 'rotate(-45deg)',
-                      backgroundColor: pinBg,
-                      border: isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.85)',
-                      boxShadow: isSelected ? '0 0 0 3px var(--color-accent-primary), 0 6px 16px rgba(0,0,0,0.45)' : '0 2px 8px rgba(0,0,0,0.3)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      transition: 'all var(--transition-fast)'
-                    }}
-                  >
-                    <span style={{ transform: 'rotate(45deg)', color: '#ffffff', fontWeight: 'bold', fontSize: isSelected ? '13px' : '11px' }}>
-                      {pinSymbol}
-                    </span>
-                  </div>
-                </button>
-
-                {/* Floating tooltip on hover */}
-                {isHovered && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: '100%',
-                      left: '50%',
-                      transform: 'translateX(-50%) translateY(-8px)',
-                      backgroundColor: 'var(--color-bg-surface-elevated)',
-                      color: 'var(--color-text-primary)',
-                      border: '1px solid var(--color-border)',
-                      padding: '5px 9px',
-                      borderRadius: 'var(--radius-md)',
-                      boxShadow: 'var(--shadow-md)',
-                      whiteSpace: 'nowrap',
-                      fontSize: '11px',
-                      zIndex: 40,
-                      pointerEvents: 'none'
-                    }}
-                  >
-                    <div style={{ fontWeight: 'bold' }}>{pt.name}</div>
-                    <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)' }}>
-                      {pt.property}: {pt.value}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {/* Floating Map Legend (Bottom Left - inspired by Reference A) */}
-          <div
-            style={{
-              position: 'absolute',
-              left: '14px',
-              bottom: '14px',
-              backgroundColor: 'var(--color-bg-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-md)',
-              padding: '6px 12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-              boxShadow: 'var(--shadow-md)',
-              zIndex: 15,
-              fontSize: '10px'
-            }}
+          <span>{engineFallbackNotice}</span>
+          <button
+            onClick={() => setEngineFallbackNotice(null)}
+            style={{ fontSize: '10px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', fontWeight: 'bold' }}
           >
-            <div style={{ fontWeight: 'bold', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Tactical Legend
-            </div>
-            <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                Hazard / Submerged
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
-                Needs Reconfirmation
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                Active Shelter
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#0284c7' }} />
-                Responder Unit
-              </span>
-            </div>
-          </div>
-
-          {/* Illustrative Map indicator (Bottom Right) */}
-          <div
-            style={{
-              position: 'absolute',
-              right: '14px',
-              bottom: '14px',
-              backgroundColor: 'var(--color-bg-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '3px 8px',
-              fontSize: '10px',
-              color: 'var(--color-text-muted)',
-              zIndex: 15,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
-            <Info size={11} style={{ color: 'var(--color-accent-primary)' }} />
-            <span>Illustrative Vector Map · Simulated Sensor Telemetry</span>
-          </div>
+            Dismiss
+          </button>
         </div>
+      )}
+
+      {/* Main Viewport: MapLibre GIS vs Simulated Vector vs Accessible Table */}
+      {viewFormat === 'map' ? (
+        rendererEngine === 'maplibre' ? (
+          <MapLibreCanvas
+            features={filteredFeatures}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={onSelectFeature}
+            mapMode={mapMode}
+            zoomLevel={zoomLevel}
+            height={height}
+            onMapError={handleMapError}
+            onControllerReady={(controller) => {
+              mapControllerRef.current = controller;
+            }}
+            onZoomChange={(zoom) => {
+              currentGisZoomRef.current = zoom;
+              setZoomLevel(Math.min(Math.max(1.0 + (zoom - 11.5) * 0.1, 0.85), 1.45));
+            }}
+          />
+        ) : (
+          <SimulatedMapCanvas
+            features={filteredFeatures}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={onSelectFeature}
+            mapMode={mapMode}
+            zoomLevel={zoomLevel}
+            height={height}
+          />
+        )
       ) : (
-        /* Accessible Non-Map Tabular Alternative */
-        <div className="card" style={{ padding: 'var(--space-3)' }}>
+        /* Accessible Non-Map Tabular Fallback */
+        <div className="card" style={{ padding: '0', borderRadius: 'var(--radius-md)' }}>
           <table className="data-table">
             <thead>
               <tr>
-                <th>Entity / Location</th>
+                <th>Entity / Feature</th>
                 <th>Monitored Property</th>
                 <th>Observed Condition</th>
                 <th>Assessment Status</th>
-                <th>Operational Directive</th>
+                <th>Coordinates</th>
+                <th>Details</th>
               </tr>
             </thead>
             <tbody>
@@ -554,13 +572,19 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                 <tr
                   key={pt.id}
                   onClick={() => onSelectFeature?.(pt.id)}
-                  style={{ cursor: 'pointer' }}
+                  style={{
+                    cursor: 'pointer',
+                    backgroundColor: selectedFeatureId === pt.id ? 'var(--color-accent-primary-subtle)' : undefined
+                  }}
                 >
-                  <td style={{ fontWeight: 'bold' }}>{pt.name}</td>
+                  <td style={{ fontWeight: '600' }}>{pt.name}</td>
                   <td>{pt.property}</td>
                   <td>{pt.value}</td>
                   <td>
-                    <StatusBadge status={pt.status} />
+                    <StatusBadge status={pt.status} size="sm" />
+                  </td>
+                  <td className="mono" style={{ fontSize: '11px' }}>
+                    {pt.coordinates ? `${pt.coordinates[1].toFixed(3)}°N, ${pt.coordinates[0].toFixed(3)}°E` : 'Simulated'}
                   </td>
                   <td style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                     {pt.details}
@@ -576,9 +600,9 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
       {selectedFeature && (
         <div
           style={{
-            padding: 'var(--space-3) var(--space-4)',
-            backgroundColor: 'var(--color-bg-surface-subtle)',
-            borderRadius: 'var(--radius-md)',
+            padding: 'var(--space-2) var(--space-3)',
+            backgroundColor: 'var(--color-bg-surface)',
+            borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--color-border)',
             display: 'flex',
             justifyContent: 'space-between',
@@ -586,14 +610,22 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
             fontSize: 'var(--font-size-xs)'
           }}
         >
-          <div>
-            <span style={{ color: 'var(--color-text-muted)' }}>Focused Map Target:</span>{' '}
-            <strong style={{ color: 'var(--color-text-primary)' }}>{selectedFeature.name}</strong> —{' '}
-            <span>{selectedFeature.property}: {selectedFeature.value}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <span style={{ color: 'var(--color-text-muted)' }}>Focused Map Entity:</span>
+            <strong style={{ color: 'var(--color-text-primary)' }}>{selectedFeature.name}</strong>
+            <span style={{ color: 'var(--color-text-secondary)' }}>
+              ({selectedFeature.property}: {selectedFeature.value})
+            </span>
+            {selectedFeature.coordinates && (
+              <span className="mono" style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>
+                [{selectedFeature.coordinates[1]}°N, {selectedFeature.coordinates[0]}°E]
+              </span>
+            )}
           </div>
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm"
             onClick={() => onSelectFeature?.(selectedFeature.id)}
+            style={{ padding: '3px 8px', fontSize: '11px' }}
           >
             <Eye size={12} />
             <span>Inspect Evidence</span>

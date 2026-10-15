@@ -1,13 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useIncident } from '../../app/context/IncidentContext';
 import { observationService } from '../../services/observationService';
 import { VerificationTask } from '../../types/task';
-import { ArrowLeft, CheckCircle2, Camera, Save } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Camera, Save, Trash2 } from 'lucide-react';
 
 interface SubmitObservationPageProps {
   initialTask?: VerificationTask | null;
   onNavigateView: (view: string) => void;
   showToast: (msg: string) => void;
+}
+
+const DRAFT_STORAGE_KEY = 'signal_responder_observation_draft';
+
+interface StoredDraft {
+  asset: string;
+  property: string;
+  value: string;
+  observedAt: string;
+  method: string;
+  notes: string;
+  confirmed: boolean;
+  savedAt: string;
+  incidentId: string;
+  taskId?: string;
 }
 
 export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
@@ -30,6 +45,33 @@ export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
   const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+
+  // Restore draft on mount if available for this incident
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const draft: StoredDraft = JSON.parse(raw);
+      if (draft && draft.incidentId === selectedIncidentId) {
+        if (!initialTask || draft.taskId === initialTask.id) {
+          if (draft.asset) setAsset(draft.asset);
+          if (draft.property) setProperty(draft.property);
+          if (draft.value) setValue(draft.value);
+          if (draft.observedAt) setObservedAt(draft.observedAt);
+          if (draft.method) setMethod(draft.method);
+          if (draft.notes) setNotes(draft.notes);
+          if (draft.confirmed !== undefined) setConfirmed(draft.confirmed);
+          setDraftSavedAt(draft.savedAt);
+          setHasRestoredDraft(true);
+          showToast(`Restored observation draft from ${new Date(draft.savedAt).toLocaleTimeString()}`);
+        }
+      }
+    } catch {
+      // Storage access may be restricted
+    }
+  }, [selectedIncidentId, initialTask]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +103,16 @@ export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
         submitterRole: 'First-Hand Responder'
       });
 
-      showToast('Observation recorded and queued for review. Local prototype session only.');
+      // Clear draft on successful submission
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
+      setDraftSavedAt(null);
+      setHasRestoredDraft(false);
+
+      showToast('Observation recorded and queued for review. Draft cleared from browser storage.');
       onNavigateView('submissions');
     } catch {
       setFormError('Failed to record observation. Please retry.');
@@ -71,7 +122,45 @@ export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
   };
 
   const handleSaveDraft = () => {
-    showToast('Observation draft saved locally in current session state.');
+    try {
+      const draft: StoredDraft = {
+        asset,
+        property,
+        value,
+        observedAt,
+        method,
+        notes,
+        confirmed,
+        savedAt: new Date().toISOString(),
+        incidentId: selectedIncidentId,
+        taskId: initialTask?.id
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      const formattedTime = new Date().toLocaleTimeString();
+      setDraftSavedAt(draft.savedAt);
+      setHasRestoredDraft(true);
+      showToast(`Draft saved to local browser storage at ${formattedTime}`);
+    } catch {
+      showToast('Unable to write draft to browser storage.');
+    }
+  };
+
+  const handleDiscardDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      setDraftSavedAt(null);
+      setHasRestoredDraft(false);
+      setAsset(initialTask?.asset || 'Route R-12 · Coastal Sector A');
+      setProperty(initialTask?.property || 'Accessibility');
+      setValue('Open / passable');
+      setObservedAt(new Date().toISOString().slice(0, 16));
+      setMethod('Direct visual inspection');
+      setNotes('');
+      setConfirmed(false);
+      showToast('Draft discarded from local browser storage.');
+    } catch {
+      // Ignore
+    }
   };
 
   const isUnableToVerify = value === 'Unable to verify';
@@ -91,6 +180,42 @@ export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
           <span>Back to Tasks</span>
         </button>
       </div>
+
+      {/* Draft Restoration & Storage Feedback Banner */}
+      {(hasRestoredDraft || draftSavedAt) && (
+        <div
+          style={{
+            padding: 'var(--space-3) var(--space-4)',
+            backgroundColor: 'var(--color-bg-surface-elevated)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-md)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 'var(--space-2)',
+            fontSize: 'var(--font-size-xs)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <span style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>
+              {hasRestoredDraft ? 'Saved Draft Restored' : 'Draft Saved'}
+            </span>
+            <span style={{ color: 'var(--color-text-muted)' }}>
+              (Stored locally in browser: {draftSavedAt ? new Date(draftSavedAt).toLocaleTimeString() : 'current session'})
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleDiscardDraft}
+            style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
+          >
+            <Trash2 size={12} />
+            <span>Discard Saved Draft</span>
+          </button>
+        </div>
+      )}
 
       {initialTask && (
         <div style={{ padding: 'var(--space-3) var(--space-4)', backgroundColor: 'var(--status-supported-bg)', border: '1px solid var(--status-supported-border)', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-xs)', color: 'var(--status-supported-text)' }}>
@@ -279,7 +404,7 @@ export const SubmitObservationPage: React.FC<SubmitObservationPageProps> = ({
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)', marginTop: 'var(--space-6)', paddingTop: 'var(--space-4)', borderTop: '1px solid var(--color-border-subtle)' }}>
             <button type="button" className="btn" onClick={handleSaveDraft}>
               <Save size={14} />
-              <span>Save Session Draft</span>
+              <span>Save Browser Draft</span>
             </button>
             <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
               <CheckCircle2 size={16} />
