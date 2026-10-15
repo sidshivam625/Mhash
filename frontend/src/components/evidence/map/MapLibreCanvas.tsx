@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapRendererProps, MapFeature, MapLayerMode } from './MapTypes';
 import { getBasemapStyle, TOHOKU_INUNDATION_SURGE_POLYGON, TOHOKU_ROUTE_R12_CORRIDOR } from './basemapStyles';
-import { useTheme } from '../../../app/context/ThemeContext';
+import { useTheme } from '@/state/ThemeContext';
 import { AlertTriangle, Info, RefreshCw } from 'lucide-react';
 
 /**
@@ -26,7 +26,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
-  const { resolvedTheme } = useTheme();
+  const { resolved: resolvedTheme } = useTheme();
 
   const [mapLoaded, setMapLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);

@@ -18,8 +18,11 @@ export async function startVoiceSession(options: { incident: string; lang: strin
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   const audio = new AudioContext();
   await audio.resume();
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  const socket = new WebSocket(`${scheme}://${location.host}/api/live?incident=${encodeURIComponent(incident)}&lang=${encodeURIComponent(lang)}`);
+  // When the app is hosted apart from the API (Vercel + Cloud Run), WebSockets cannot go through the host's /api proxy, so
+  // VITE_VOICE_HOST names the backend directly. Otherwise voice uses the page's own host.
+  const voiceHost = (import.meta.env.VITE_VOICE_HOST as string | undefined) || '';
+  const scheme = voiceHost || location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(`${scheme}://${voiceHost || location.host}/api/live?incident=${encodeURIComponent(incident)}&lang=${encodeURIComponent(lang)}`);
   socket.binaryType = 'arraybuffer';
 
   const source = audio.createMediaStreamSource(stream);

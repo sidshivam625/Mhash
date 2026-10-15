@@ -12,6 +12,7 @@ import { createLiveBridge } from './features/live.js';
 import { askText } from './features/ask.js';
 import { normalizeCode } from './features/cards.js';
 import { createStaticHandler } from './static.js';
+import { contentSecurityPolicy } from './csp.js';
 
 const secureEqual=(a,b)=>{ const x=Buffer.from(a),y=Buffer.from(b); return x.length===y.length && timingSafeEqual(x,y); };
 const WEB_ROOT=new URL('../frontend/dist/',import.meta.url);
@@ -56,7 +57,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
     // Some browsers do not treat 'self' as covering WebSockets, which the voice feature needs, so name this host explicitly.
     const host=/^[a-z0-9.:[\]-]+$/i.test(req.headers.host??'')?req.headers.host:'';
     const sockets=host?`ws://${host} wss://${host}`:'';
-    res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${sockets}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
+    res.setHeader('Content-Security-Policy',contentSecurityPolicy({sockets,mapHosts:cfg?.web.mapHosts}));
     res.setHeader('Cache-Control','no-store');
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
     try {

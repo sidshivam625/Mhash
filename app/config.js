@@ -1,6 +1,8 @@
 // Every tunable in one place. Values come from process.env (loaded from .env and .env.app.local); nothing
 // else in the app reads process.env directly. Secrets are never logged: use describe() for anything printed or
 // returned to a browser.
+import { checkHosts } from './csp.js';
+
 const truthy = new Set(['1', 'true', 'yes', 'on']);
 const bool = (v, d = false) => (v === undefined || v === '' ? d : truthy.has(String(v).toLowerCase()));
 const list = (v, d) => (v ? v.split(',').map(s => s.trim()).filter(Boolean) : d);
@@ -61,6 +63,10 @@ export function loadConfig(env = process.env) {
     // Only when running behind a load balancer you control (Cloud Run, a GCP load balancer): use X-Forwarded-For for rate limits.
     trustProxy: bool(env.TRUST_PROXY, false),
     baseUrl: env.PUBLIC_BASE_URL || '',
+    web: {
+      // The only external hosts the page may load content from: map tiles. 'none' turns the basemaps off entirely.
+      mapHosts: env.WEB_MAP_HOSTS === 'none' ? [] : checkHosts(list(env.WEB_MAP_HOSTS, ['https://server.arcgisonline.com', 'https://*.tile.opentopomap.org']))
+    },
     timeZone: env.DEFAULT_TIME_ZONE || 'UTC',
     languages: list(env.PUBLIC_LANGUAGES, ['en', 'hi', 'kn', 'ja']),
     ai,
@@ -119,6 +125,6 @@ export function describe(cfg) {
     },
     live: { enabled: cfg.live.enabled, model: cfg.ai.models.live },
     routes: { provider: cfg.routes.provider, apiKey: present(cfg.routes.apiKey) },
-    languages: cfg.languages, timeZone: cfg.timeZone, baseUrl: cfg.baseUrl || '(derived from request)'
+    mapHosts: cfg.web.mapHosts, languages: cfg.languages, timeZone: cfg.timeZone, baseUrl: cfg.baseUrl || '(derived from request)'
   };
 }
