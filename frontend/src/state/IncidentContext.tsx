@@ -26,10 +26,12 @@ export function IncidentProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!requested) return;
     if (incidents.some(i => i.incident_key === requested)) setStored(requested);
-    const next = new URLSearchParams(params);
-    next.delete('incident');
-    setParams(next, { replace: true });
-  }, [requested]);   // eslint-disable-line react-hooks/exhaustive-deps
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('incident');
+      return next;
+    }, { replace: true });
+  }, [requested, incidents, setStored, setParams]);
 
   const incident = useMemo(
     () => incidents.find(i => i.incident_key === (requested ?? stored)) ?? incidents.find(i => i.incident_key === stored) ?? incidents[0] ?? null,

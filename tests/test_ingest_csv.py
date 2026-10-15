@@ -27,7 +27,6 @@ class TestCoreRecordCsvExport(unittest.TestCase):
                 "R1,0,No Damage\n"
                 "malformed,row,with,extra\n",
                 encoding="utf-8",
-                newline="",
             )
 
             audit = export_one(source, output)
@@ -85,7 +84,6 @@ class TestCoreRecordCsvExport(unittest.TestCase):
                 "R2,\n"
                 "R1,0\n",
                 encoding="utf-8",
-                newline="",
             )
             export_one(source, staging)
             audit = ImportAudit(root / "audit.json")
@@ -116,7 +114,6 @@ class TestIcs209CsvIngestion(unittest.TestCase):
             "R1,0,No Damage,2025-01-01,34,-118,Active\n"
             "broken,row\n",
             encoding="utf-8",
-            newline="",
         )
         self.audit = CsvAudit(str(self.path), "ics209", "ics209")
 

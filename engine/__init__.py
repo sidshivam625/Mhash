@@ -31,6 +31,29 @@ from engine.graph import (
 from engine.tasks import (
     TaskManager,
 )
+from engine.reliability_models import (
+    BaseReliabilityModel,
+    LastStatePersistenceModel,
+    AgePersistenceModel,
+    SourceAgeModel,
+    TwoStateMarkovModel,
+    ReliabilityPrediction,
+)
+from engine.metrics import (
+    ModelMetrics,
+    CalibrationBin,
+    calculate_brier_score,
+    calculate_log_loss,
+    calculate_calibration,
+    calculate_skill_score,
+    evaluate_predictions,
+)
+from engine.evaluation import (
+    EvaluationInstance,
+    ModelComparisonResult,
+    ReliabilityEvaluationPipeline,
+    generate_synthetic_evaluation_dataset,
+)
 
 __all__ = [
     "Claim",
@@ -52,4 +75,21 @@ __all__ = [
     "DependencyGraph",
     "build_scenario_graph",
     "TaskManager",
+    "BaseReliabilityModel",
+    "LastStatePersistenceModel",
+    "AgePersistenceModel",
+    "SourceAgeModel",
+    "TwoStateMarkovModel",
+    "ReliabilityPrediction",
+    "ModelMetrics",
+    "CalibrationBin",
+    "calculate_brier_score",
+    "calculate_log_loss",
+    "calculate_calibration",
+    "calculate_skill_score",
+    "evaluate_predictions",
+    "EvaluationInstance",
+    "ModelComparisonResult",
+    "ReliabilityEvaluationPipeline",
+    "generate_synthetic_evaluation_dataset",
 ]

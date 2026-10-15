@@ -84,9 +84,7 @@ that security review was deferred at your request and should be done before rely
 
 ### Innovation experiments (must stay visible)
 
-| Experiment | Status | Blocker / note |
-|---|---|---|
-| Property-specific persistence curves; Markov freshness | designed | needs change labels (interval-censored) |
+| Property-specific persistence curves; Markov freshness (Objective 5) | tested | Four baseline models (last-state persistence, age-based decay, source+age, two-state Markov) + Brier, log-loss, calibration (ECE), and missing-label evaluation in `engine/` (tested on synthetic simulator ground truth; see `run_reliability_baselines.py`) |
 | Bayesian evidence fusion; subjective logic / Dempster-Shafer | designed | origin model exists in the DB; no inference code |
 | Adaptive verification (Whittle-inspired) | designed | task and factor storage exist; a heuristic, not proven optimal |
 | Graph-derived features | designed | typed graph exists |

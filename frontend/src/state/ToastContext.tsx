@@ -19,6 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((id: number) => setToasts(list => list.filter(t => t.id !== id)), []);
   const show = useCallback((message: string, kind: ToastKind = 'info') => {
     const id = nextId.current++;
+    // Keep at most 3 visible toasts (the 2 most recent plus this new one) to prevent viewport clutter.
     setToasts(list => [...list.slice(-2), { id, kind, message }]);
     window.setTimeout(() => dismiss(id), LIFETIME_MS);
   }, [dismiss]);
