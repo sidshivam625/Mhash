@@ -75,6 +75,17 @@ export function createGoogleProvider(cfg, { client = makeClient(cfg), liveClient
       const { res, latency_ms } = await generate({ model, system, contents: user(prompt) });
       return { value: res.text ?? '', latency_ms, ...usageOf(res) };
     },
+    async embed({ model, text, taskType }) {
+      const started=Date.now();
+      const res=await retry(() => client.models.embedContent({
+        model,contents:text,
+        config:{taskType,outputDimensionality:cfg.ai.embeddingDimensions,httpOptions:{timeout:cfg.ai.limits.timeoutMs}}
+      }));
+      const value=res.embeddings?.[0]?.values;
+      if (!Array.isArray(value) || value.length!==cfg.ai.embeddingDimensions || value.some(v=>!Number.isFinite(v)))
+        throw new AiUnavailableError('bad_output','The embedding response was unusable.');
+      return {value,latency_ms:Date.now()-started,input_tokens:null,output_tokens:null};
+    },
     // Function calling loop. `execute` runs OUR read-only tools; the model never reaches data any other way.
     async tools({ model, system, prompt, tools, execute, maxRounds = 4 }) {
       const contents = user(prompt), calls = [];

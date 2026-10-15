@@ -5,9 +5,25 @@ import { distanceMeters, distanceText, distanceToGeometry, nearest, pointInGeome
 import { decideAlerts, nextStaleAt, type Memory } from './alerts';
 import { downsample, floatToPcm16, pcm16ToFloat } from './audio';
 import { readJson, writeJson } from './storage';
-import { evidenceValue } from './evidence';
+import { evidenceValue, meaningOnlyCount, scopeLabel } from './evidence';
 import type { Bootstrap } from '@/api/types/workspace';
 import type { Entity } from '@/api/types/workspace';
+
+describe('evidence scope', () => {
+  it('names road direction and section while preserving other qualifiers', () => {
+    expect(scopeLabel('direction=eastbound;section=bridge approach')).toBe('eastbound · bridge approach');
+    expect(scopeLabel('lane=2;direction=westbound')).toBe('lane: 2 · westbound');
+  });
+});
+
+describe('search explanation', () => {
+  it('counts only candidates found without a word or source-reference match', () => {
+    expect(meaningOnlyCount([
+      { matched_by: ['semantic'] }, { matched_by: ['semantic', 'lexical'] },
+      { matched_by: ['semantic', 'provenance'] }, { matched_by: ['lexical'] }
+    ])).toBe(1);
+  });
+});
 
 describe('time', () => {
   it('names the zones we serve instead of GMT offsets', () => {

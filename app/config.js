@@ -39,8 +39,10 @@ export function loadConfig(env = process.env) {
       explain: env.AI_MODEL_EXPLAIN || '',
       translate: env.AI_MODEL_TRANSLATE || '',
       extract: env.AI_MODEL_EXTRACT || '',
-      ask: env.AI_MODEL_ASK || ''
+      ask: env.AI_MODEL_ASK || '',
+      embedding: env.AI_MODEL_EMBEDDING || 'gemini-embedding-001'
     },
+    embeddingDimensions: num(env, 'AI_EMBEDDING_DIMENSIONS', 768, 64, 3072),
     taskTier: { explain: 'main', brief: 'main', translate: 'fast', extract: 'fast', ask: 'main' },
     limits: {
       dailyCalls: num(env, 'AI_DAILY_CALL_LIMIT', 2000, 1, 1e7),

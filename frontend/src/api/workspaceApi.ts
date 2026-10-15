@@ -3,7 +3,7 @@
 import { http } from './http';
 import type {
   Bootstrap, FieldCheck, ImportMapping, ImportPreview, ImportResult, ObservationInput, ObservationReceipt,
-  Overview, ReviewDecision, SessionUser, SourceStatus
+  Overview, ReviewDecision, SessionUser, SourceStatus, SearchResponse, ComparisonResponse
 } from './types/workspace';
 
 const incident = (key: string) => `/api/incidents/${encodeURIComponent(key)}`;
@@ -15,6 +15,13 @@ export const workspaceApi = {
 
   overview: (key: string, asOf?: string | null, signal?: AbortSignal) =>
     http.get<Overview>(`${incident(key)}/overview`, { as_of: asOf }, signal),
+
+  searchEvidence: (key: string, query: string, meaning = false, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<SearchResponse>(`${incident(key)}/evidence/search`, { q: query, meaning: meaning ? '1' : undefined, as_of: asOf }, signal),
+  relatedEvidence: (key: string, claimId: number, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<SearchResponse>(`${incident(key)}/evidence/related`, { claim_id: claimId, as_of: asOf }, signal),
+  compareEvidence: (key: string, left: number, right: number, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<ComparisonResponse>(`${incident(key)}/evidence/compare`, { left, right, as_of: asOf }, signal),
 
   submitObservation: (key: string, input: ObservationInput) =>
     http.post<ObservationReceipt>(`${incident(key)}/observations`, input),

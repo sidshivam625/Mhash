@@ -71,6 +71,54 @@ export interface Evidence {
   geometry: GeoJsonGeometry | null;
 }
 
+export interface SearchHit {
+  claim_id: number;
+  record_id: number;
+  entity_key: string;
+  name: string;
+  entity_type: string;
+  variable_key: string;
+  scope_key: string;
+  value_num: number | null;
+  value_text: string | null;
+  unit_key: string | null;
+  observed_start: string | null;
+  observed_end: string | null;
+  ingested_at: string;
+  scenario_received_at: string | null;
+  source: string;
+  publisher: string;
+  source_url: string | null;
+  review_state: ReviewState;
+  verified_origin_id: number | null;
+  verified_origin_key: string | null;
+  declared_origin_key: string | null;
+  passage: string;
+  passage_kind: 'quoted_passage' | 'report_text' | 'report_note' | 'structured_summary';
+  language_code: string;
+  matched_by: ('recent' | 'lexical' | 'semantic' | 'provenance')[];
+  relationship_to_source?: string | null;
+}
+
+export interface SearchResponse {
+  rows: SearchHit[];
+  query: string;
+  source_claim_id?: number | null;
+  semantic_state: 'not_requested' | 'disabled' | 'unavailable' | 'unindexed' | 'available';
+}
+
+export interface ComparisonResponse {
+  left: SearchHit;
+  right: SearchHit;
+  comparison: {
+    classification: string;
+    reason: string;
+    provenance: string | null;
+    rule_version: string;
+  };
+  cutoff: string;
+}
+
 export type Freshness = 'recent' | 'stale' | 'missing' | 'unconfirmed' | 'unknown_time' | 'no_rule';
 
 export interface FreshnessRule {

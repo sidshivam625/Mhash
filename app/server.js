@@ -117,12 +117,25 @@ export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],
         }
       }
 
-      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks)$/);
+      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks)$/);
       if(match) {
         const [,key,action,job]=match;
         if(req.method==='GET' && action==='overview') {
           for(const param of url.searchParams.keys()) if(param!=='as_of') fail('Unsupported query parameter.');
           return send(200,await workspace.overview(key,url.searchParams.get('as_of'),user));
+        }
+        if(req.method==='GET' && action==='evidence/search') {
+          limit(req,'evidence-read',rate.read);
+          return send(200,await workspace.evidenceSearch(key,{query:url.searchParams.get('q')??'',asOf:url.searchParams.get('as_of'),
+            includeMeaning:url.searchParams.get('meaning')==='1'},user));
+        }
+        if(req.method==='GET' && action==='evidence/related') {
+          limit(req,'evidence-read',rate.read);
+          return send(200,await workspace.evidenceSearch(key,{similarTo:Number(url.searchParams.get('claim_id')),asOf:url.searchParams.get('as_of')},user));
+        }
+        if(req.method==='GET' && action==='evidence/compare') {
+          limit(req,'evidence-read',rate.read);
+          return send(200,await workspace.evidenceCompare(key,{left:Number(url.searchParams.get('left')),right:Number(url.searchParams.get('right')),asOf:url.searchParams.get('as_of')},user));
         }
         if(req.method==='GET' && action==='sources') return send(200,await workspace.sources(key,user));
         if(req.method==='GET' && action==='checks') return send(200,await workspace.checks(key,user));
@@ -161,7 +174,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const onUsage=u=>db.transaction('public',c=>c.query(`INSERT INTO workspace.ai_usage(feature,provider,model,outcome,latency_ms,input_tokens,output_tokens)
     VALUES($1,$2,$3,$4,$5,$6,$7)`,[u.feature,u.provider,u.model,u.outcome,u.latency_ms,u.input_tokens,u.output_tokens])).catch(()=>{});
   const ai=createAi(cfg,{onUsage});
-  const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone});
+  const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone,ai});
   const features=new PublicFeatures({workspace,db,cfg,ai});
   const server=createApp({workspace,features,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy});
   const host=cfg.host;

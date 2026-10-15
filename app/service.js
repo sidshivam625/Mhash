@@ -3,11 +3,12 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { one } from './db.js';
 import { fail, str, hash, instant, observation, mapCsv, object } from './validation.js';
+import { searchPassages, comparePassages, queryEmbedding } from './features/evidence-search.js';
 
 export const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
 const accepted = c => ['accepted','not_required'].includes(c.review_state);
 export class Workspace {
-  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC' } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; }
+  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC', ai = null } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; this.ai = ai; }
   // Presentation settings for an incident. A missing row means "use the deployment defaults".
   async settings(c, incident) {
     const row = await one(c,'SELECT time_zone, default_language, silence_factor FROM workspace.incident_settings WHERE incident_id=$1',[incident.incident_id]);
@@ -64,6 +65,29 @@ export class Workspace {
     return this.db.transaction('read',async c => {
       const incident = await this.incident(c,key,user), cutoff = await this.cutoff(c,supplied);
       return this.snapshot(c,incident,cutoff,user);
+    });
+  }
+  async evidenceSearch(key,{query='',similarTo=null,asOf=null,includeMeaning=false}={},user) {
+    this.permitted(user,key,['analyst','responder']);
+    if(asOf) this.permitted(user,key,['analyst']);
+    if(typeof query!=='string' || query.length>240) fail('Search text must be at most 240 characters.');
+    if(similarTo!==null && (!Number.isSafeInteger(similarTo) || similarTo<=0)) fail('Choose a valid report.');
+    // Vertex may take seconds on a cold request; keep that network wait outside a database transaction.
+    const precomputedEmbedding=includeMeaning && similarTo===null && typeof query==='string' && query.trim()
+      ? await queryEmbedding(this.ai,query.trim()) : undefined;
+    return this.db.transaction('read',async c=>{
+      const incident=await this.incident(c,key,user),cutoff=await this.cutoff(c,asOf);
+      return searchPassages(c,{mode:modeOf(incident),incidentId:incident.incident_id,cutoff,
+        query,sourceClaimId:similarTo,ai:this.ai,includeMeaning,precomputedEmbedding});
+    });
+  }
+  async evidenceCompare(key,{left,right,asOf=null},user) {
+    this.permitted(user,key,['analyst','responder']);
+    if(asOf) this.permitted(user,key,['analyst']);
+    return this.db.transaction('read',async c=>{
+      const incident=await this.incident(c,key,user),cutoff=await this.cutoff(c,asOf);
+      return comparePassages(c,{mode:modeOf(incident),incidentId:incident.incident_id,cutoff,
+        leftId:left,rightId:right});
     });
   }
   // The state of an incident as it was KNOWN at `cutoff`. Every public feature (changes, cards, routes, silence)

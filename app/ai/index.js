@@ -37,6 +37,8 @@ export function createAi(cfg, { provider, now = Date.now, onUsage = () => {} } =
     json: ({ task = 'extract', system, prompt, schema, image, ip, feature }) => run('json', task, ip, feature, model => impl.json({ model, system, prompt, schema, image })),
     text: ({ task = 'explain', system, prompt, ip, feature }) => run('text', task, ip, feature, model => impl.text({ model, system, prompt })),
     tools: ({ task = 'ask', system, prompt, tools, execute, ip, feature, maxRounds }) => run('tools', task, ip, feature, model => impl.tools({ model, system, prompt, tools, execute, maxRounds })),
+    embed: ({ text, taskType = 'RETRIEVAL_DOCUMENT', ip = 'evidence-indexer', feature = 'evidence_embedding' }) =>
+      run('embed', 'embedding', ip, feature, model => impl.embed({ model, text, taskType })),
     // Machine translation of text we already validated. Without a model the text is returned untranslated and
     // the caller is told so; it never pretends.
     async translate({ text, to, ip }) {
