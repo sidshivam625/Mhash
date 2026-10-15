@@ -141,7 +141,7 @@ This walkthrough uses the simulated flood scenario. Use the hosted deployment wh
 5. In **Import desk**, preview a small CSV, inspect mapping and invalid rows, then commit. Preview does not publish claims; committed claims enter review.
 6. Sign in as the generated **responder** to see assigned checks and submit an observation. An analyst can review it; self-review is prohibited.
 
-The [judges’ presentation](docs/presentation/SIGNAL_judges.pptx) summarizes this flow. The core walkthrough does not require a paid cloud service.
+The [judges’ presentation](docs/SIGNAL_judges_sdlc.pptx) summarizes this flow. The core walkthrough does not require a paid cloud service.
 
 ## Configuration and deployment
 
