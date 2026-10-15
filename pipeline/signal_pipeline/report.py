@@ -23,6 +23,8 @@ class RunResult:
     outcomes: list[ItemOutcome] = field(default_factory=list)
     model: dict[str, Any] | None = None
     notes: list[str] = field(default_factory=list)
+    durations: dict[str, int] = field(default_factory=dict)      # milliseconds: store_ms, model_ms, total_ms
+    llm_log: list[dict[str, Any]] = field(default_factory=list)  # every Gemini call (or cache hit) of the run
 
 
 def _when(obs: Observation) -> str:
@@ -57,6 +59,8 @@ def needs_a_person(result: RunResult) -> list[str]:
             if r.reason in ('unknown_place', 'unresolved_or_ambiguous_entity'):
                 unknown[(r.detail.split('"')[1] if r.detail.count('"') >= 2 else r.excerpt[:60], tuple(r.suggestions))] += 1
         for need in o.decision.needs:
+            if o.extra.get('transcript') and need.startswith('speech-to-text'):      # it WAS transcribed: the advice no longer applies
+                continue
             todo.append(f'{o.item.name}: {need}')
         for n in o.notes:
             if n.startswith('this PDF has no text layer'):
@@ -70,10 +74,20 @@ def needs_a_person(result: RunResult) -> list[str]:
     return list(dict.fromkeys(todo))
 
 
+HEAVY = ('curve', 'members', 'spread', 'forecast_series', 'losing_by_horizon')
+
+
+def _slim_model(model: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The JSON report keeps the model's answers but not the drawing data (whole curves), which live in the run trace."""
+    if not model:
+        return model
+    return {**{k: v for k, v in model.items() if k != 'charts'}, 'results': [{k: v for k, v in r.items() if k not in HEAVY} for r in model.get('results', [])]}
+
+
 def to_json(result: RunResult) -> dict[str, Any]:
     return {
         'incident': result.incident_key, 'started_at': result.started_at.isoformat(), 'committed': result.committed,
-        'summary': counts(result), 'needs_a_person': needs_a_person(result), 'model': result.model, 'notes': result.notes,
+        'summary': counts(result), 'needs_a_person': needs_a_person(result), 'model': _slim_model(result.model), 'notes': result.notes,
         'items': [{
             'name': o.item.name, 'source': o.item.source, 'sha256': o.item.sha256, 'received_at': o.item.received_at.isoformat(),
             'judged_as': asdict(o.decision), 'notes': o.notes, 'classification': o.classification, 'stored': o.stored, 'llm_calls': o.llm_calls,

@@ -247,9 +247,11 @@ class FakeGemini:
         self.prompts = []
         self.answers = list(answers)
         client = self.client
-        def generate_json(model, system, prompt, schema):
+        def generate_json(model, system, prompt, schema, **kwargs):
             client.calls += 1
             self.prompts.append((model, system, prompt))
+            self.kwargs = kwargs
+            self.schema = schema
             return self.answers.pop(0)
         client.generate_json = generate_json
 
@@ -309,3 +311,65 @@ def test_the_call_budget_stops_a_runaway_run():
     client._db.execute('CREATE TABLE responses(key TEXT PRIMARY KEY, body TEXT NOT NULL)')
     with pytest.raises(BudgetExceeded):
         client.generate_json('m', 's', 'p', {})
+
+
+# ---- speech to text ------------------------------------------------------------------------------------------------------
+WAV = b'RIFF' + b'\x24\x00\x00\x00' + b'WAVEfmt ' + b'\x10\x00\x00\x00\x01\x00\x01\x00\x40\x1f\x00\x00\x80\x3e\x00\x00\x02\x00\x10\x00' + b'data\x00\x00\x00\x00'
+
+
+def speech(lines, language='English', **extra):
+    """`lines` is what the (fake) model answers as plain text; a list of (text, clear) pairs or the literal answer string."""
+    answer = lines if isinstance(lines, str) else 'LANGUAGE: ' + language + chr(10) + chr(10).join(text if clear else text + ' [unclear]' for text, clear in lines)
+    fake = FakeGemini([{'text': answer}])
+    it = item('note.wav', '')
+    it.data = WAV
+    it.source = 'Field volunteer (voice note, simulated)'
+    decision = judge(it)
+    assert decision.kind == 'audio'
+    outcome = read(it, decision, make_vocab(), llm=fake.client, settings=SETTINGS, **extra)
+    return fake, validate(outcome, make_vocab(), NOW)
+
+
+def test_speech_without_a_transcriber_is_preserved_and_says_what_is_missing():
+    it = item('note.wav', '')
+    it.data = WAV
+    outcome = read(it, judge(it), make_vocab(), settings=SETTINGS)
+    assert outcome.rejections[0].reason == 'audio_needs_transcription' and outcome.modality == 'speech'
+
+
+def test_a_transcript_goes_through_the_same_checks_as_typed_text_and_is_flagged_as_speech():
+    fake, outcome = speech([('Road R12 is closed at 2026-10-15T08:00:00Z.', True), ('Shelter A capacity is 20 spaces at 2026-10-15T08:10:00Z.', True)])
+    assert fake.kwargs['purpose'] == 'speech_to_text' and fake.kwargs['audio'][1] == 'audio/wav' and fake.schema is None          # the recording itself goes to the model
+    assert outcome.extra['transcript']['language'] == 'English'
+    claims = {(o.entity_key, o.variable_key): o for o in outcome.observations}
+    assert claims[('road-r12', 'accessibility')].value == 'blocked' and claims[('shelter-a', 'capacity_remaining')].value == 20.0
+    assert all('from_speech' in o.warnings and o.assertion == 'observation' for o in claims.values())
+    assert any('speech transcribed by Gemini' in n for n in outcome.notes)
+
+
+def test_unclear_speech_never_becomes_an_observed_state():
+    fake, outcome = speech([('Road R12 is closed at 2026-10-15T08:00:00Z.', False), ('Shelter A capacity is 20 spaces at 2026-10-15T08:10:00Z.', True)])
+    assert outcome.extra['transcript']['unclear'] == 1
+    by = {o.entity_key: o for o in outcome.observations}
+    assert by['road-r12'].assertion == 'unverified' and 'uncertain_speech' in by['road-r12'].warnings      # the stretch it could not hear
+    assert by['shelter-a'].assertion == 'observation' and 'uncertain_speech' not in by['shelter-a'].warnings   # the clear stretch is untouched
+
+
+def test_a_recording_with_no_speech_is_rejected_with_a_reason_and_a_failed_call_is_shown():
+    fake, outcome = speech('[no speech]')
+    assert outcome.rejections[0].reason == 'no_speech_found' and not outcome.observations
+
+    class Failing:
+        settings = SETTINGS
+        def generate_json(self, *a, **k):
+            raise RuntimeError('service unavailable')
+    it = item('note.wav', '')
+    it.data = WAV
+    failed = read(it, judge(it), make_vocab(), llm=Failing(), settings=SETTINGS)
+    assert failed.rejections[0].reason == 'audio_transcription_failed' and 'preserved' in failed.notes[0]
+
+
+def test_the_transcriber_is_told_to_mark_what_it_cannot_hear_and_to_treat_audio_as_data():
+    from signal_pipeline.stt import SYSTEM, audio_mime
+    assert '[unclear]' in SYSTEM and 'untrusted data' in SYSTEM
+    assert audio_mime('x.bin', WAV) == 'audio/wav' and audio_mime('a.mp3', b'ID3....') == 'audio/mpeg' and audio_mime('a.m4a', b'....') == 'audio/mp4'

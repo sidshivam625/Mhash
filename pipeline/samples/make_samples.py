@@ -1,12 +1,16 @@
 """Writes the sample inputs next to this file. Everything here is SIMULATED and targets the incident `sim-flood-rich-s42`
 (an invented Assam river flood). Times are on 15 Oct 2026, all in the past. Run again any time: the output is deterministic.
 
+    python pipeline/samples/make_samples.py          # fixed times
+    python pipeline/samples/make_samples.py --live   # the gauge series ends five minutes ago, so Chronos-2 sees a current series (it ignores one older than an hour)
+
 The files are deliberately a little messy, because real inputs are: different formats, units, spellings, one unknown place,
 negations and questions in prose, a timestamp with no time zone, a PDF, and audio the pipeline cannot read yet.
 """
 import json
 import math
 import struct
+import sys
 import wave
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,7 +28,12 @@ here = Path(__file__).parent
 ]) + '\n', encoding='utf-8')
 
 # 2. A river gauge telemetry file: JSON series, 15-minute readings in FEET, 49 points (12 hours), the place stated in the file.
-start = datetime(2026, 10, 14, 20, 0, tzinfo=timezone.utc)
+if '--live' in sys.argv:
+    latest = datetime.now(timezone.utc) - timedelta(minutes=5)
+    end = latest.replace(minute=latest.minute - latest.minute % 15, second=0, microsecond=0)
+else:
+    end = datetime(2026, 10, 15, 8, 0, tzinfo=timezone.utc)
+start = end - timedelta(hours=12)
 readings = []
 for i in range(49):
     ft = 18.0 + 0.11 * i + 0.35 * math.sin(i / 5.0)          # a slowly rising river with a little swell
@@ -85,11 +94,13 @@ for number, line in enumerate(lines):
     page.insert_text((60, 80 + 22 * number), line, fontsize=11)
 pdf.save(here / 'block_office_update.pdf')
 
-# 7. A field voice note (stub): a valid WAV so the pipeline recognises audio, which it cannot transcribe yet.
-with wave.open(str(here / 'field_voice_note.wav'), 'wb') as audio:
-    audio.setnchannels(1)
-    audio.setsampwidth(2)
-    audio.setframerate(8000)
-    audio.writeframes(struct.pack('<' + 'h' * 800, *([0] * 800)))
+# 7. A field voice note. The real one is SPOKEN (run make_voice_note.ps1 on Windows: built-in text-to-speech). This only writes a
+#    silent stand-in when that file is missing, and never overwrites the spoken one.
+if not (here / 'field_voice_note.wav').exists():
+    with wave.open(str(here / 'field_voice_note.wav'), 'wb') as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(struct.pack('<' + 'h' * 800, *([0] * 800)))
 
 print('samples written to', here)

@@ -77,3 +77,6 @@ class ItemOutcome:
     classification: dict[str, Any] = field(default_factory=dict)        # category/urgency of text, when extracted
     stored: dict[str, Any] = field(default_factory=dict)                # what was written, filled in by the store
     llm_calls: int = 0
+    modality: str = 'text'                                              # text | table | series | speech | document: how the input was read
+    extra: dict[str, Any] = field(default_factory=dict)                 # stage artifacts for the run trace (a transcript, a column mapping)
+    timings: dict[str, int] = field(default_factory=dict)               # milliseconds spent in judge / read / validate

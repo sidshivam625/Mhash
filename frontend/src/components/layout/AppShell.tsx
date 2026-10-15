@@ -17,7 +17,8 @@ export function AppShell() {
         <Sidebar />
         <main id="main" className="shell__main" tabIndex={-1}>
           {incident
-            ? <Outlet />
+            // Keyed by incident: a page keeps local state (an answer, a checked message, a half-typed form), and none of it describes the next incident.
+            ? <Outlet key={incident.incident_key} />
             : <EmptyState title={t('No incident available')}>{t('There is no incident you can view yet. Register an incident and its ingestion channels to begin.')}</EmptyState>}
           <footer className="shell__footer">{t('Freshness describes how old evidence is. It does not establish safety.')}</footer>
         </main>

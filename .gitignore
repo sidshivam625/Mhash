@@ -25,3 +25,7 @@ pipeline/*.log
 pipeline/.venv-install.log
 pipeline/.chronos-download.log
 !pipeline/samples/*.csv
+
+# local backups of env files
+.env.*
+!.env.example

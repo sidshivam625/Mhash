@@ -4,6 +4,7 @@
   python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --commit   # store as unreviewed evidence
   python -m signal_pipeline run ... --llm                                                  # let Gemini help judge, map columns, extract
   python -m signal_pipeline run ... --model                                                # also run the model stage
+  python -m signal_pipeline serve --port 8765                                              # live server for the website's Model pipeline page
 
 Run it from the repository root, so `.env` is found. A dry run is the default on purpose.
 """
@@ -24,7 +25,7 @@ from .run import items_from_paths, run
 def collect(paths: list[str]) -> list[Path]:
     files: list[Path] = []
     for p in map(Path, paths):
-        files += sorted(f for f in p.rglob('*') if f.is_file() and f.name != 'make_samples.py' and not f.name.startswith('.')) if p.is_dir() else [p]
+        files += sorted(f for f in p.rglob('*') if f.is_file() and not f.name.startswith('make_') and not f.name.startswith('.')) if p.is_dir() else [p]
     return files
 
 
@@ -44,9 +45,24 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument('--model-pending', action='store_true', help='show the model claims that are still waiting for review (for a demo; normally only reviewed claims are judged)')
     r.add_argument('--model-provider', choices=('chronos', 'fixture'), default='chronos', help='fixture is a tiny analytic stand-in for tests, never the real model')
     r.add_argument('--model-at', help='judge the evidence as known at this time, ISO (default: now)')
+    r.add_argument('--no-preview', action='store_true', help='in a dry run, do not show the model this run\'s own new readings')
+    r.add_argument('--fresh', action='store_true', help='ask Gemini again even for answers already cached (a fully measured run)')
+    r.add_argument('--pdf', action='store_true', help='also write the report as a PDF')
+    r.add_argument('--publish', nargs='?', const=str(PIPELINE.parent / 'frontend' / 'public' / 'pipeline-runs'), metavar='DIR',
+                   help='copy the run trace into the website\'s public folder so the Model pipeline page can show it (default: frontend/public/pipeline-runs)')
+    r.add_argument('--label', default='', help='a short name for a published run, e.g. "Flood, voice note, Chronos"')
     r.add_argument('--out', default=str(PIPELINE / 'out'), help='where the report is written')
     r.add_argument('--env', default='.env')
+    sv = sub.add_parser('serve', help='the live pipeline server that the website Model pipeline page drives (keeps the model loaded)')
+    sv.add_argument('--host', default='127.0.0.1')
+    sv.add_argument('--port', type=int, default=8765)
+    sv.add_argument('--env', default='.env')
+    sv.add_argument('--no-warm', action='store_true', help='do not load Chronos-2 at start (the first model run then waits for it)')
     args = parser.parse_args(argv)
+    if args.command == 'serve':
+        from .server import serve
+        serve(args.host, args.port, args.env, warm=not args.no_warm)
+        return 0
 
     settings = Settings.load(args.env)
     if not settings.db_password:
@@ -64,12 +80,12 @@ def main(argv: list[str] | None = None) -> int:
     llm = extractor = None
     if args.llm:
         from .llm import GeminiClient
-        llm = GeminiClient(settings)
+        llm = GeminiClient(settings, use_cache=not args.fresh)
         extractor = llm.extractor()
     at = datetime.fromisoformat(args.model_at.replace('Z', '+00:00')) if args.model_at else None
     if at and at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
-    model_options = {'include_pending': args.model_pending, 'provider_kind': args.model_provider, 'cutoff': at}
+    model_options = {'include_pending': args.model_pending, 'provider_kind': args.model_provider, 'cutoff': at, 'preview_run': not args.no_preview}
     items = items_from_paths(files, args.source, received, hints)
     result, vocab = run(settings, args.incident, items, commit=args.commit, extractor=extractor, llm=llm, with_model=args.model, model_options=model_options)
 
@@ -80,6 +96,15 @@ def main(argv: list[str] | None = None) -> int:
     (out / f'run-{stamp}.md').write_text(to_markdown(result, names), encoding='utf-8')
     (out / f'run-{stamp}.json').write_text(json.dumps(to_json(result), indent=1, default=str), encoding='utf-8')
 
+    from .trace import build_trace, publish_trace, write_trace
+    trace = build_trace(result, settings, names, result.llm_log, result.durations, recorded_label=args.label)
+    write_trace(trace, out, stamp)
+    if args.pdf:
+        from .report_pdf import write_pdf
+        write_pdf(result, names, trace, out / f'run-{stamp}.pdf')
+    if args.publish:
+        published = publish_trace(trace, Path(args.publish), stamp, args.label or result.incident_name, (out / f'run-{stamp}.pdf') if args.pdf else None)
+        print(f'published for the website: {published}')
     c = counts(result)
     print(f'{"WROTE" if result.committed else "DRY RUN"}  {c["items"]} item(s): {c["claims_accepted"]} claim(s) accepted, '
           f'{c["claims_unverified"]} unverified, {c["rejected"]} could not be used, {c["llm_calls"]} LLM call(s)')

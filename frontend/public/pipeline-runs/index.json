@@ -1,0 +1,26 @@
+{
+ "runs": [
+  {
+   "file": "run-20261015T204647Z.json",
+   "pdf": "run-20261015T204647Z.pdf",
+   "label": "Flood: every input type, Gemini + Chronos-2 forecast (recorded)",
+   "started_at": "2026-10-15T20:41:49.683054+00:00",
+   "incident": "Rangapani river flood (simulated: rich)",
+   "items": 7,
+   "claims": 73,
+   "model": true,
+   "gemini_calls": 8
+  },
+  {
+   "file": "run-20261015T202908Z.json",
+   "pdf": "run-20261015T202908Z.pdf",
+   "label": "Same inputs, gauge series too old to forecast (shows the no-forecast case)",
+   "started_at": "2026-10-15T20:25:10.738993+00:00",
+   "incident": "Rangapani river flood (simulated: rich)",
+   "items": 7,
+   "claims": 73,
+   "model": true,
+   "gemini_calls": 8
+  }
+ ]
+}

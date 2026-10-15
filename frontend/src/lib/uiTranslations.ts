@@ -4,7 +4,7 @@ import type { LanguageCode } from '@/api/types/public';
 // Keep the three locale tables complete: the test checks every key.
 export const uiTranslations = {
   hi: {
-    'For everyone': 'सभी के लिए', 'For you': 'आपके लिए', 'Situation overview': 'स्थिति का अवलोकन',
+    'For everyone': 'सभी के लिए', 'For you': 'आपके लिए', 'Situation overview': 'स्थिति का अवलोकन', 'Model pipeline': 'मॉडल पाइपलाइन',
     'Reports by source': 'स्रोत के अनुसार रिपोर्ट', 'Area status': 'क्षेत्र की स्थिति', 'Followed incidents': 'फ़ॉलो की गई घटनाएँ',
     'Analysis': 'विश्लेषण', 'Analysis overview': 'विश्लेषण का अवलोकन', 'Evidence explorer': 'साक्ष्य देखें',
     'Evidence age': 'साक्ष्य की अवधि', 'Review queue': 'समीक्षा कतार', 'Historical replay': 'पिछली स्थिति देखें',
@@ -130,7 +130,7 @@ export const uiTranslations = {
     'Following': 'फ़ॉलो कर रहे हैं', 'Follow': 'फ़ॉलो करें', 'Currently selected': 'अभी चुनी गई', 'Open': 'खोलें'
   },
   kn: {
-    'For everyone': 'ಎಲ್ಲರಿಗೂ', 'For you': 'ನಿಮಗಾಗಿ', 'Situation overview': 'ಪರಿಸ್ಥಿತಿಯ ಅವಲೋಕನ',
+    'For everyone': 'ಎಲ್ಲರಿಗೂ', 'For you': 'ನಿಮಗಾಗಿ', 'Situation overview': 'ಪರಿಸ್ಥಿತಿಯ ಅವಲೋಕನ', 'Model pipeline': 'ಮಾದರಿ ಪೈಪ್‌ಲೈನ್',
     'Reports by source': 'ಮೂಲದ ಪ್ರಕಾರ ವರದಿಗಳು', 'Area status': 'ಪ್ರದೇಶದ ಸ್ಥಿತಿ', 'Followed incidents': 'ಅನುಸರಿಸುವ ಘಟನೆಗಳು',
     'Analysis': 'ವಿಶ್ಲೇಷಣೆ', 'Analysis overview': 'ವಿಶ್ಲೇಷಣೆಯ ಅವಲೋಕನ', 'Evidence explorer': 'ಸಾಕ್ಷ್ಯ ವೀಕ್ಷಣೆ',
     'Evidence age': 'ಸಾಕ್ಷ್ಯದ ಅವಧಿ', 'Review queue': 'ಪರಿಶೀಲನೆ ಸರದಿ', 'Historical replay': 'ಹಿಂದಿನ ಸ್ಥಿತಿ',
@@ -256,7 +256,7 @@ export const uiTranslations = {
     'Following': 'ಅನುಸರಿಸಲಾಗುತ್ತಿದೆ', 'Follow': 'ಅನುಸರಿಸಿ', 'Currently selected': 'ಈಗ ಆಯ್ಕೆಯಾಗಿದೆ', 'Open': 'ತೆರೆಯಿರಿ'
   },
   ja: {
-    'For everyone': 'すべての人へ', 'For you': 'あなた向け', 'Situation overview': '状況の概要',
+    'For everyone': 'すべての人へ', 'For you': 'あなた向け', 'Situation overview': '状況の概要', 'Model pipeline': 'モデルパイプライン',
     'Reports by source': '情報源別の報告', 'Area status': '地域の状況', 'Followed incidents': 'フォロー中の災害',
     'Analysis': '分析', 'Analysis overview': '分析の概要', 'Evidence explorer': '根拠を調べる',
     'Evidence age': '根拠の経過時間', 'Review queue': '確認待ち', 'Historical replay': '過去の状況',
@@ -386,6 +386,7 @@ export const uiTranslations = {
 export type UiMessage = keyof typeof uiTranslations.hi;
 
 export function translateUi(language: LanguageCode, message: UiMessage, values: Record<string, string | number> = {}): string {
-  const template = language === 'en' ? message : uiTranslations[language][message];
+  // A label with no translation yet (e.g. the English-only Model pipeline) stays in English rather than breaking the page.
+  const template = language === 'en' ? message : uiTranslations[language][message] ?? message;
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? `{${key}}`));
 }
