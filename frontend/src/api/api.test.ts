@@ -38,6 +38,16 @@ describe('http', () => {
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
     expect(init.body).toBe('{"a":1}');
+    expect(init.credentials).toBe('same-origin');
+    expect(init.cache).toBe('no-store');
+    expect(init.redirect).toBe('error');
+  });
+
+  it('refuses API requests outside the same-origin proxy', async () => {
+    const fetchMock = mockFetch({ body: {} });
+    await expect(http.get('https://example.com/api/session')).rejects.toMatchObject({ message: 'Invalid API path.' });
+    await expect(http.get('//example.com/api/session')).rejects.toMatchObject({ message: 'Invalid API path.' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -1,13 +1,13 @@
-# Deploying from the `bugbounty` branch
+# Deploying SIGNAL from the current release branch
 
-Backend (API + database) on Google Cloud: **Cloud Run + Cloud SQL**. Frontend on **Vercel**. Both are built from this branch.
+Backend (API + database) on Google Cloud: **Cloud Run + Cloud SQL**. Frontend on **Vercel**. Deploy the same reviewed commit to both services. Run the security release checks below before deployment.
 
 ```
 Browser -> Vercel (static React app, rewrites /api/* to Cloud Run) -> Cloud Run (Node server) -> Cloud SQL (Postgres + PostGIS)
                                                                                          \-> Vertex AI (Gemini) with the service account, no key file
 ```
 
-The browser only ever talks to the Vercel address, so session cookies and the same-origin check on POST requests keep working.
+The browser calls `/api` on the Vercel address. Vercel rewrites those requests to Cloud Run, so session cookies remain on the browser's site. Direct Cloud Run requests are still possible while its public URL is enabled; the Origin header is a browser CSRF control, not an authentication boundary.
 
 Commands are PowerShell. Replace nothing unless it says so. Nothing here was run against a real project when it was written: read the output of each step before starting the next one.
 
@@ -60,7 +60,7 @@ Creates three least-privilege database logins (the app refuses to start with an 
 node deploy/prepare.mjs --project $PROJECT --region $REGION --instance $INSTANCE --incidents sim-flood-rich-s42,sim-tsunami-rich-s42
 ```
 
-It prints the two sign-in keys. They are also in `deploy\out.local\access-keys.txt`. Everything in `deploy\out.local` is git-ignored: never commit it.
+It writes the two sign-in keys only to `deploy\out.local\access-keys.txt`; it does not print them. The generator refuses to overwrite an existing secret file. Everything in `deploy\out.local` is git-ignored: never commit it or put it in CI logs. Give each key only to its intended user through a private channel.
 
 ## 4. Start the Cloud SQL Auth Proxy (a tunnel from your machine to the database)
 
@@ -117,16 +117,17 @@ Remove-Item .env
 
 ```powershell
 gcloud iam service-accounts create feelfree-app --display-name "FeelFree Cloud Run"
-foreach ($role in "roles/aiplatform.user","roles/cloudsql.client","roles/secretmanager.secretAccessor") { gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$SA" --role $role --condition=None }
+foreach ($role in "roles/aiplatform.user","roles/cloudsql.client") { gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$SA" --role $role --condition=None }
 
 foreach ($s in @{ "app-read-url"="app-read-url"; "app-ingest-url"="app-ingest-url"; "app-review-url"="app-review-url"; "app-accounts"="app-accounts" }.Keys) {
   gcloud secrets create $s --data-file="deploy\out.local\$s"
+  gcloud secrets add-iam-policy-binding $s --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
 }
 ```
 
 ## 8. Deploy the backend to Cloud Run
 
-Cloud Build builds the `Dockerfile` in this repository (React app + Node server). The first run asks whether to create an Artifact Registry repository: answer `Y`.
+Cloud Build builds the `Dockerfile` in this repository (React app + Node server). `.gcloudignore` limits the uploaded source archive to build inputs; `.dockerignore` limits the Docker context. Before deploying, inspect the archive list with `gcloud meta list-files-for-upload` and confirm it contains no local secrets. The first run asks whether to create an Artifact Registry repository: answer `Y`.
 
 `APP_ORIGIN` and `PUBLIC_BASE_URL` must be the **Vercel** address (the only address browsers use). You do not know it yet, so deploy once with a placeholder and update it in step 9:
 
@@ -140,7 +141,7 @@ gcloud run deploy $SERVICE --source . --region $REGION --allow-unauthenticated -
 
 Why these settings:
 
-- `--min-instances 1 --max-instances 1`: sign-in sessions and rate limits live in the server's memory, so there must be exactly one always-on instance.
+- `--min-instances 1 --max-instances 1`: this reduces cross-instance session failures while sessions and counters live in memory. It does not preserve sessions across restarts or deployments, and it does not make rate limits global. Keep this cap until the API work introduces shared state. Cloud Run can briefly have old and new revisions during rollout.
 - `LIVE_ENABLED=false`: voice needs a WebSocket, which Vercel cannot proxy. Leave it off for the bug bounty.
 - `AI_SEND_USER_CONTENT` is not set, so user-written text is not sent to the model. Set it to `true` only if you accept that.
 - No API key anywhere: Vertex AI uses the service account.
@@ -157,10 +158,10 @@ You should see JSON. (A POST from this address would be refused until `APP_ORIGI
 
 ## 9. Point Vercel at it
 
-1. In `frontend/vercel.json`, replace **both** `REPLACE_WITH_BACKEND_HOST` placeholders with the Cloud Run host (the Service URL without `https://`, for example `feelfree-abc123-el.a.run.app`). Commit and push to `bugbounty`. The build refuses to run while a placeholder is left, on purpose.
+1. Confirm that both the `/api` rewrite and CSP WebSocket host in `frontend/vercel.json` match the Cloud Run host (without `https://`). Run `node frontend/scripts/check-vercel.mjs`; the build also enforces this. Commit and push the reviewed release branch.
 2. In Vercel: **Add New > Project**, import the repository, then set:
    - Root Directory: `frontend`
-   - Production Branch: `bugbounty` (Project Settings > Git)
+   - Production Branch: the reviewed release branch, currently `ahsan` (Project Settings > Git)
    - Build Command: `npm run vercel-build` (the framework preset may show it as an override: set it)
    - Output Directory: `dist`
 3. Deploy. Note the production address, for example `https://feelfree-xyz.vercel.app`.
@@ -175,19 +176,34 @@ If you attach a custom domain later, repeat step 4 with that domain.
 
 ## 10. Check it works
 
+- Run the read-only header and proxy check:
+  ```powershell
+  node deploy/check-live.mjs --frontend $VERCEL --backend $URL
+  ```
 - Open the Vercel address. The area pages should load incident data.
 - `curl.exe -s https://<vercel-address>/api/features` returns the same JSON as the Cloud Run address.
 - Sign in with the analyst key from step 3. The sign-in only works from the Vercel address.
 - Open the Evidence-age views (heat map, timeline, decay) on a simulated incident.
 - Ask an "Explain" question to confirm Gemini works. Errors are in `gcloud run services logs read $SERVICE --region $REGION --limit 50`.
+- In a private test environment, check sign-in, logout, analyst/responder separation, and that an unauthenticated user cannot access staff endpoints. Do not use real incident records for these checks.
+
+## Security release gate
+
+- On the exact commit being deployed, run `node deploy/check-repo-security.mjs`, `node frontend/scripts/check-vercel.mjs`, `npm ci`, `npm --prefix frontend ci`, `npm test`, `npm --prefix frontend test`, `npm --prefix frontend run build`, `npm audit --omit=dev --audit-level=high`, `npm --prefix frontend audit --omit=dev --audit-level=high`, and `docker build --pull --tag signal-security-check .`. Review any failures before deployment.
+- Confirm the Cloud Run revision uses the intended service account, only the four named Secret Manager secrets, `APP_SECURE_COOKIES=true`, and `APP_ORIGIN`/`PUBLIC_BASE_URL` equal to the active Vercel origin. Check the live response with `deploy/check-live.mjs` after both deployments.
+- Run the backend integration tests with two incidents and separate analyst/responder accounts, including attempts to read or review a record from the wrong incident. The API team's incident-scoping work must pass before private evidence is loaded.
+- Keep uploads and staff use limited to simulated scenarios until raw-file storage survives instance replacement and sessions, rate limits, and account revocation are shared or otherwise durable. These need API changes; deployment settings alone cannot make them reliable.
+- Enable cloud billing alerts and review Cloud Run/Vertex AI usage regularly. Local counters reset when an instance restarts.
 
 ## Known limits
 
-- One instance: a redeploy or a crash signs everyone out.
-- Uploaded import files are stored on the instance's temporary disk and are lost when it restarts.
+- A redeploy or crash signs everyone out. Cloud Run session affinity cannot guarantee an in-memory session will survive an instance change. Do not remove the one-instance cap until sessions are shared across instances.
+- Uploaded import files are stored on the instance's temporary disk. A restart can make a pending import uncommittable. Do not use this deployment for durable private uploads until the backend moves raw files to durable restricted storage.
+- API and AI rate limits are process-local, and the public Cloud Run URL is reachable directly. Vercel firewall rules can reduce traffic to the site, but they cannot enforce a complete API quota while direct Cloud Run access remains. Add a shared backend limiter or put Cloud Run behind a controlled load balancer with edge rules before scaling or treating limits as abuse protection.
+- The generated analyst and responder access keys are shared by role. Before giving access to real staff, switch to individual identities and an auditable rotation/revocation process in the API. Rotate existing keys if they were printed into an accessible terminal or deployment log by an older generator.
 - Vercel gives a proxied request limited time: a slow AI answer can come back as a gateway error. Retry once.
 - Map pictures are loaded straight from the tile servers in `WEB_MAP_HOSTS` and `frontend/vercel.json` (Esri, OpenTopoMap). Those providers see which area people look at and have their own usage terms. Set `WEB_MAP_HOSTS=none` (and remove them from `vercel.json`) to turn that off.
-- Fixture and simulator data are labelled fictional; the database profile stays `dev`.
+- Fixture and simulator data represent simulated scenarios; the database profile stays `dev`.
 
 ## Troubleshooting
 
@@ -196,7 +212,7 @@ If you attach a custom domain later, repeat step 4 with that domain.
   $NUM = gcloud projects describe $PROJECT --format "value(projectNumber)"
   gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$NUM-compute@developer.gserviceaccount.com" --role roles/cloudbuild.builds.builder --condition=None
   ```
-- Container fails to start with a message about database logins: a secret has the wrong content. Check `gcloud secrets versions access latest --secret app-read-url` (it must start with `postgresql://svc_read:` and contain `?host=/cloudsql/`).
+- Container fails to start with a message about database logins: verify the Secret Manager version and IAM binding metadata without printing secret contents. Rotate a malformed secret through a new version.
 - Sign-in works on Cloud Run but not on Vercel: `APP_ORIGIN` does not exactly equal the Vercel address (no trailing slash, `https`).
 - Everything on the Vercel site says "Not found" for `/api`: the rewrite in `frontend/vercel.json` still points at the wrong host.
 
