@@ -22,14 +22,20 @@ docker compose run --rm migrate
 docker compose run --rm fixtures
 npm.cmd ci
 npm.cmd run setup:local
+npm.cmd run web:install
+npm.cmd run web:build
 npm.cmd start
 ```
 
 Open http://127.0.0.1:3000. Public browsing and public observations do not require sign-in. The two
 local account access keys are in the ignored `.env.app.local` file under `APP_ACCOUNTS`; enter the
-appropriate token through **Switch workspace**. Do not commit, log, screenshot or share those keys.
+appropriate token through **Staff sign-in** (top right). Do not commit, log, screenshot or share those keys.
 The setup command refuses to overwrite an existing credential file or rotate existing service logins.
-Subsequent starts only need `npm.cmd start` (and a running database).
+Subsequent starts only need `npm.cmd start` (and a running database). The screens are the React app in
+`frontend/` (see `frontend/README.md`); the Node server serves its build from `frontend/dist`. For development with hot
+reload run `npm.cmd run web:dev` with `APP_ORIGIN=http://localhost:5173`. The public features (changes, cards, routes,
+silence, message checking, Ask, voice) are described in `docs/public-features.md`, and connecting Google Cloud in
+`docs/gcp-setup.md`.
 
 `setup:local` uses the database owner solely to create three dedicated service logins in the dev
 profile. The application uses `ft_analyst` for reads, `ft_collector` for ingestion and `ft_api` for reviews.
@@ -39,9 +45,9 @@ It refuses owner/superuser application connections. Setup does not create a prod
 
 | User | Initial experience | Ingestion | Exploration |
 |---|---|---|---|
-| Public | Incident selection and a local briefing | Structured observation, explicit place/property/scope/time, confirmation before submission | Place search, property cards, evidence drawer and delivery timeline at current server time |
-| Analyst | Authenticated workspace scoped to configured incidents | Bounded CSV upload/paste, semantic column mapping, row preview, explicit commit, quarantine | Review queue, source collection health, provenance and replay |
-| Responder | Authenticated field notebook | Structured field observations or device drafts with stable retry identifiers | Own assigned checks, shared evidence, explicit sync outcomes |
+| Public | "For you": what changed since the last visit, pinned places, silence, routes, message checker, Ask | Structured observation, explicit place/property/scope/time, confirmation before submission | Place search, property cards, evidence drawer and delivery timeline at current server time |
+| Analyst | Authenticated workspace scoped to configured incidents (analysis, evidence, review, replay, sources, imports) | Bounded CSV upload/paste, semantic column mapping, row preview, explicit commit, quarantine | Review queue, source collection health, provenance and replay |
+| Responder | Authenticated field screens (tasks, submit observation, submissions, shared evidence; not the analyst-only screens) | Structured field observations or device drafts with stable retry identifiers | Own assigned checks, shared evidence, explicit sync outcomes |
 
 Every workspace initially uses current database server time. Incidents are discovered from the database,
 with live incidents ordered first; no incident identifier or scenario timestamp is embedded in the UI.
@@ -51,7 +57,7 @@ Public and responder historical API requests are denied. Submissions never backd
 analyst's selected historical cutoff. Real archived incidents are read-only in this
 workspace; their historical-availability requirements are not silently replaced with observation time.
 
-The geometry view plots existing PostGIS point/line coordinates. The fixture coordinates are fictional.
+The schematic map plots existing PostGIS point/line/polygon coordinates. The fixture coordinates are fictional.
 It has no street basemap, geocoding, route planning or inferred safety. Place search searches registered
 assets rather than pretending to geocode arbitrary addresses.
 
@@ -93,6 +99,8 @@ TLS/secure cookies, a reviewed reverse-proxy configuration and stronger operatio
 | GET | `/api/incidents/:key/overview` | Public or explicitly scoped incident read at server time |
 | GET | `/api/incidents/:key/overview?as_of=ISO` | Assigned analyst historical read only |
 | POST | `/api/incidents/:key/observations` | Public channel or scoped responder identity |
+| GET/POST | `/api/incidents/:key/{public,changes,silence,routes,cards,explain,brief,rumor-check,ask}`, `/api/cards/:code`, `/api/features` | Public incidents only; see `docs/public-features.md` |
+| WS | `/api/live?incident=&lang=` | Voice (off unless `LIVE_ENABLED`); same-origin only; capped per address |
 | POST | `/api/incidents/:key/imports/preview` | Scoped analyst |
 | POST | `/api/incidents/:key/imports/:job/commit` | Scoped analyst who owns the job |
 | POST | `/api/incidents/:key/reviews` | Scoped analyst/reviewer; no self review |
@@ -126,19 +134,22 @@ claims. Committed imports enter independent review rather than acquiring officia
   is not implemented; this increment accepts structured observations, not official-instruction ingestion.
 - Reads are bounded to 1,000 claims, 100 property groups and 500 entity/inventory rows; truncation is visible.
   Inventory counts describe configured tracked properties, not all roads/shelters in the real world.
-- Current views refresh every minute while open. Replay is fixed to its selected cutoff. There is no server
+- Current views refresh every minute while open ("For you" also refreshes at the moment an item is due to go out of date). Replay is fixed to its selected cutoff. There is no server
   scheduler, durable background worker or push/notification service yet. CSV processing is synchronous and
   bounded, with persisted preview/commit state; it is not presented as an asynchronous collector platform.
 - Device drafts use browser local storage under the signed-in user's name and incident. They can contain
   notes, so use a trusted device. Offline capture works while the page remains loaded; there is no service
   worker for cold offline startup, attachment upload, background sync or cross-device synchronization.
+- The overview response carries the incident's `time_zone`; every time on screen is shown in it.
 - Assigned checks are read-only in the app. A field observation does not auto-resolve a verification task.
 - DB grants remain the second boundary; incident visibility is enforced by the API, not database RLS.
 
 ## Checks
 
 ```powershell
-npm.cmd test                 # parser and actual HTTP authentication/session boundary
+npm.cmd test                 # parser, HTTP boundary, static serving, AI layer, public-feature logic, voice bridge
+npm.cmd run web:test         # frontend unit tests (Vitest)
+npm.cmd run web:build        # frontend type-check and build
 npm.cmd run check            # JavaScript syntax
 npm.cmd run test:integration # actual HTTP + disposable PostGIS database, all migrations and fixtures
 docker compose run --rm test # existing SQL assertion suites, separate disposable database

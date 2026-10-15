@@ -101,7 +101,7 @@ export function build(p, seed, endMs, runKey) {
       ...zones.map(z => ({ entity: z.key, variable: 'evacuation_status', med: 35, coverage: 1 })),
       ...roads.map(x => ({ entity: x.key, variable: 'accessibility', med: 40, coverage: 0.85 }))],
     profile: {
-      hazard: 'flood', hazard_type: 'flood', region: 'India (fictional river district)',
+      hazard: 'flood', hazard_type: 'flood', region: 'India (fictional river district)', time_zone: 'Asia/Kolkata',
       incident: { name: 'Rangapani river flood', description: 'Simulated monsoon flood, India. Fictional river, villages and agencies.' },
       orgs: {
         official: ['sim-in-state-disaster-authority', 'State disaster management authority (simulated)'], facility: ['sim-in-relief-camps', 'Relief camp managers (simulated)'],

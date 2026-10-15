@@ -4,6 +4,28 @@ All significant changes, milestones, and architectural updates will be documente
 
 ---
 
+## [2026-10-15] — Milestone 3: Real Interactive GIS Integration with MapLibre GL JS (TASK-018)
+
+### Added
+- **MapLibre GL JS Engine (`src/components/evidence/map/MapLibreCanvas.tsx`):**
+  - Integrated `maplibre-gl@^6.14.0` with full type safety and zero external API-token requirement.
+  - Dynamically updates basemap style when theme toggles (`dark` via CARTO Dark Matter, `light` via CARTO Positron).
+  - Basemap styles for Satellite (`Esri World Imagery`) and Topo/Terrain (`OpenTopoMap`) with attribution and OSM tile fallback.
+  - Interactive DOM pin markers with severity coding, hover popups, click-to-select, and camera `flyTo`.
+  - GeoJSON surge inundation polygon and Route R-12 arterial road corridor overlays.
+  - Responsive layout handling via `ResizeObserver` and graceful offline/tile error fallback card with retry.
+- **Engine Switching & Dual-Canvas Architecture:**
+  - Preserved `SimulatedMapCanvas.tsx` as a decoupled vector wireframe renderer.
+  - Added seamless engine toggle switch (`GIS (MapLibre)` vs `Vector Wireframe`) in `IllustrativeMapPanel.tsx`.
+  - Preserved accessible tabular fallback with interactive feature inspection and coordinate display.
+- **Geographic Data Model & Verification:**
+  - Enhanced `MapTypes.ts` with real `[lng, lat]` coordinates around the Tohoku coastal disaster zone (~141.28°E, ~38.42°N).
+  - Explicitly labeled synthetic placement badges (`isSyntheticLocation: true`) to avoid presenting simulation as real ground-truth observations.
+  - Verified `npm run build` succeeds cleanly with zero errors (`dist/assets/index-*.js`).
+  - Audited full end-to-end browser interactions across basemap toggles, layer filters, marker fly-to, theme switches, and role workspaces.
+
+---
+
 ## [2026-10-14] — Milestone 2: Complete Frontend Redesign, 3-Mode Theme Engine & Browser Verification
 
 ### Added
@@ -46,3 +68,9 @@ All significant changes, milestones, and architectural updates will be documente
 - **Verification & Testing:**
   - Verified production build: `npm run build` completed with zero TypeScript errors or warnings.
   - Executed automated browser walkthrough (`browser_subagent`): Verified view transitions, interactive role preview switcher, drawer inspection, replay slider, and observation submission flow.
+
+## [2026-10-15] — Rebuilt on the real API
+- Removed mock services/fixtures, the demo role switcher and the prototype pages; kept design tokens and the theme.
+- Added `src/api` (typed client), `src/state`, `src/hooks`, `src/lib` (tested pure logic), shared UI, role-aware navigation and routes.
+- Added the public "For you" feature set, share-card landing page, and responder/analyst screens backed by the API.
+- Replaced external Google Fonts with the system font stack (the server's CSP blocks external fonts).

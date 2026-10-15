@@ -10,3 +10,7 @@ node_modules
 .env.app.local
 .data/
 test-results/
+.tools/
+.tmp-tests/
+__pycache__/
+docs/presentation/

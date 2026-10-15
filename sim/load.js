@@ -40,6 +40,11 @@ export async function loadRun(client, { w, reports, params, scenario, preset, se
       [runKey, `${profile.incident.name} (simulated: ${preset})`, profile.hazard_type, iso(w.t0),
         `${profile.incident.description} Region: ${profile.region}. Scenario ${preset}, seed ${seed}. Not real events.`]);
 
+    // times are shown in the zone the incident is set in (card, change and silence text all use it)
+    if ((await one("SELECT to_regclass('workspace.incident_settings') AS t")).t) {
+      await q('INSERT INTO workspace.incident_settings(incident_id,time_zone) VALUES($1,$2) ON CONFLICT DO NOTHING', [incident.incident_id, profile.time_zone]);
+    }
+
     const entityId = new Map();
     for (const e of w.entities) {
       const row = await one(`INSERT INTO core.entities(entity_key,entity_type,name,data_mode,geom,geometry_basis,attributes)
