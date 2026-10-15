@@ -36,3 +36,109 @@ details > summary { cursor: pointer; font-weight: var(--font-weight-semibold); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Responsive Grid & Layout Utility System */
+.situation-grid {
+  grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr);
+}
+
+.analyst-workspace-grid {
+  grid-template-columns: minmax(0, 1.8fr) minmax(360px, 1fr);
+}
+
+.analyst-metrics-bar {
+  grid-template-columns: minmax(200px, 1.2fr) repeat(4, 1fr);
+}
+
+/* Tablet & Mobile Breakpoints */
+@media (max-width: 1024px) {
+  .situation-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .analyst-workspace-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .analyst-metrics-bar {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .analyst-metrics-bar > div:nth-child(2) {
+    border-right: none !important;
+  }
+
+  .topbar-telemetry-pill {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-layout-container {
+    flex-direction: column !important;
+  }
+
+  .app-sidebar {
+    width: 100% !important;
+    min-height: auto !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--color-border) !important;
+    padding: var(--space-3) var(--space-4) !important;
+  }
+
+  .app-sidebar nav {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: var(--space-1) !important;
+  }
+
+  .app-sidebar nav > button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+    flex: 1 1 auto !important;
+  }
+
+  .app-main-content {
+    padding: var(--space-4) var(--space-4) !important;
+  }
+
+  .app-topbar {
+    padding: 0 var(--space-3) !important;
+    gap: var(--space-2) !important;
+  }
+
+  .app-topbar-brand {
+    min-width: auto !important;
+  }
+
+  .topbar-mock-badge {
+    display: none !important;
+  }
+
+  .analyst-metrics-bar {
+    grid-template-columns: 1fr !important;
+  }
+
+  .analyst-metrics-bar > div {
+    border-right: none !important;
+    border-bottom: 1px solid var(--color-border) !important;
+    padding-bottom: var(--space-2) !important;
+    padding-right: 0 !important;
+  }
+
+  .analyst-metrics-bar > div:last-child {
+    border-bottom: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-topbar-brand span,
+  .app-topbar-brand > div > div:last-child {
+    display: none !important;
+  }
+
+  .app-topbar-actions > div:first-child button span {
+    display: none !important;
+  }
+}
+
