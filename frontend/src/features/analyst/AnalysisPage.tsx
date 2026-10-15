@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Card } from '@/api/types/workspace';
-import { PlaceMap } from '@/components/map/PlaceMap';
+import { GeoMap } from '@/components/map/GeoMapLazy';
 import { DataTable } from '@/components/ui/DataTable';
 import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -10,7 +10,7 @@ import { AttentionList } from '@/features/evidence/AttentionList';
 import { EvidenceDrawer } from '@/features/evidence/EvidenceDrawer';
 import { OverviewMetrics } from '@/features/evidence/OverviewMetrics';
 import { OverviewView } from '@/features/evidence/OverviewView';
-import { evidenceValue, variableName, worstStateByEntity } from '@/lib/evidence';
+import { evidenceValue, variableName } from '@/lib/evidence';
 import { formatDuration, formatWhen } from '@/lib/time';
 import { useSession } from '@/state/SessionContext';
 
@@ -29,14 +29,13 @@ export function AnalysisPage() {
               Everything on this page is a count of evidence states computed from the database. None of it is a prediction or a probability.
             </Notice>
             <OverviewMetrics overview={overview} />
-            <div className="two-col">
-              <Panel title="Where the evidence is thin" subtitle="Dashed outlines are out of date">
-                <PlaceMap entities={overview.entities} stateByEntity={worstStateByEntity(overview.cards)} />
-              </Panel>
-              <Panel title="Needs another look" subtitle="Oldest first">
-                <AttentionList overview={overview} onOpen={setOpen} limit={8} />
-              </Panel>
-            </div>
+            <Panel title="Where the evidence is thin" subtitle="Real terrain. Colour places by how current their newest report is, or by the reported hazard level. Select a place to inspect it.">
+              <GeoMap entities={overview.entities} cards={overview.cards} selected={open?.entity_key ?? null} height={520}
+                onSelect={key => setOpen(overview.cards.find(c => c.entity_key === key) ?? null)} />
+            </Panel>
+            <Panel title="Needs another look" subtitle="Oldest first">
+              <AttentionList overview={overview} onOpen={setOpen} limit={8} />
+            </Panel>
             <Panel title="Differing reports" subtitle="Overlapping times with different values are disagreements; otherwise a change over time">
               <DataTable rows={disputed} rowKey={c => `${c.entity_key}|${c.variable_key}|${c.scope_key}`}
                 empty={<p className="hint">No tracked property has differing reports at this time.</p>}

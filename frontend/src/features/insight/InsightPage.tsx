@@ -15,6 +15,7 @@ import { useRequiredIncident } from '@/state/IncidentContext';
 import { useSession } from '@/state/SessionContext';
 import { DecayCurves } from './DecayCurves';
 import { ItemTimeline } from './ItemTimeline';
+import { ZoneStaleness } from './ZoneStaleness';
 import { StalenessHeatmap } from './StalenessHeatmap';
 
 const COUNT_LABEL: Partial<Record<DecayVerdict, string>> = {
@@ -44,6 +45,10 @@ export function InsightPage() {
         report are not counted as confirmation. The freshness limits in force are all still unreviewed product rules, so the curves
         below are what an analyst needs to decide whether to change them. This page never changes a limit.
       </Notice>
+
+      <Panel title="Where is the picture old?" subtitle="Each zone is coloured by its worst property, on a real map. Grey means nothing usable has been reported, never that it is fine.">
+        <ZoneStaleness />
+      </Panel>
 
       <Panel title="Staleness heat map" subtitle="Where and when was our picture thin? One row per tracked property, worst first. Select a row to see who reported it.">
         {heatmap.error ? <ErrorState message={heatmap.error.message} onRetry={heatmap.reload} />

@@ -8,6 +8,7 @@ import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
 import { OverviewView } from '@/features/evidence/OverviewView';
+import { FieldChecks } from './FieldChecks';
 import { evidenceValue, variableName } from '@/lib/evidence';
 import { formatWhen } from '@/lib/time';
 import { useRequiredIncident } from '@/state/IncidentContext';
@@ -68,8 +69,9 @@ export function ReviewPage() {
         const pending = overview.evidence.filter(e => e.review_state === 'pending');
         return (
           <div className="stack stack--lg">
-            <PageHeader eyebrow="REVIEW QUEUE" title="Give uncertainty a second look."
-              subtitle="Review reports without rewriting their history. You cannot review a report you submitted yourself." />
+            <PageHeader eyebrow="VERIFY" title="What needs checking, and what needs a second look?"
+              subtitle="Field checks come from the evidence picture. Reports are reviewed without rewriting their history, and you cannot review one you submitted yourself." />
+            <FieldChecks timeZone={overview.time_zone} nowIso={overview.cutoff} entities={overview.entities} cards={overview.cards} />
             {pending.length === 0
               ? <EmptyState title="Nothing waiting">No report is awaiting review in this window.</EmptyState>
               : pending.map(report => <ReviewCard key={report.claim_id} report={report} timeZone={overview.time_zone} nowIso={overview.cutoff} onReviewed={reload} />)}

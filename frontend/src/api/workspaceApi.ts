@@ -4,7 +4,7 @@ import { http } from './http';
 import type { Decay, Heatmap, SourceTimeline } from './types/insight';
 import type {
   Bootstrap, FieldCheck, ImportMapping, ImportPreview, ImportResult, ObservationInput, ObservationReceipt,
-  Overview, ReviewDecision, SessionUser, SourceStatus, SearchResponse, ComparisonResponse
+  Overview, ReviewDecision, Role, SessionUser, SourceStatus, SearchResponse, ComparisonResponse, TaskList
 } from './types/workspace';
 
 const incident = (key: string) => `/api/incidents/${encodeURIComponent(key)}`;
@@ -12,6 +12,7 @@ const incident = (key: string) => `/api/incidents/${encodeURIComponent(key)}`;
 export const workspaceApi = {
   bootstrap: (signal?: AbortSignal) => http.get<Bootstrap>('/api/bootstrap', undefined, signal),
   login: (token: string) => http.post<{ user: SessionUser }>('/api/session', { token }),
+  demoLogin: (role: Role) => http.post<{ user: SessionUser }>('/api/session', { role }),
   logout: () => http.post<{ ok: true }>('/api/logout'),
 
   overview: (key: string, asOf?: string | null, signal?: AbortSignal) =>
@@ -43,5 +44,9 @@ export const workspaceApi = {
     http.get<Decay>(`${incident(key)}/insight/decay`, { as_of: asOf }, signal),
 
   sources: (key: string, signal?: AbortSignal) => http.get<SourceStatus[]>(`${incident(key)}/sources`, undefined, signal),
-  checks: (key: string, signal?: AbortSignal) => http.get<FieldCheck[]>(`${incident(key)}/checks`, undefined, signal)
+  checks: (key: string, signal?: AbortSignal) => http.get<FieldCheck[]>(`${incident(key)}/checks`, undefined, signal),
+  tasks: (key: string, signal?: AbortSignal) => http.get<TaskList>(`${incident(key)}/tasks`, undefined, signal),
+  /** Records that reviewed evidence answers a task. The engine closes the task on its next run. */
+  resolveTask: (key: string, input: { task_id: number; claim_ids: number[]; rationale: string }) =>
+    http.post<{ review_id: number; pending_engine: boolean }>(`${incident(key)}/tasks/resolve`, input)
 };

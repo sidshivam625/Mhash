@@ -1,11 +1,15 @@
 /* ==========================================================================
-   SIGNAL Design Tokens — Disaster Intelligence Command Center
-   Dual-Theme Architecture (Dark Tactical & Light Public Operational)
-   Reference: Command Center / Geospatial Coordination / Public Trust Guidelines
+   SIGNAL design tokens.
+   One look across the product, taken from Vyapaar Saarthi and Groundhog: near-black zinc surfaces, hairline borders,
+   small radii, no decorative shadows, one indigo accent. Staff (analyst, responder) get the dark console by default;
+   the public gets the light reading theme. Both themes define the same names, so a component never cares which is on.
+
+   Rule that matters more than colour: hazard severity and evidence quality never share a scale, and no status is
+   shown by colour alone (every badge carries text and an icon).
    ========================================================================== */
 
 :root {
-  /* Common Spacing Scale */
+  /* Spacing */
   --space-0-5: 2px;
   --space-1: 4px;
   --space-2: 8px;
@@ -17,190 +21,186 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Typography Scale */
-  --font-family-base: system-ui, 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Type. Fonts are bundled (see main.tsx) because the content-security policy only allows same-origin fonts. */
+  --font-family-base: 'Google Sans Flex Variable', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Yu Gothic UI', Roboto, sans-serif;
+  --font-family-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --font-size-2xs: 0.625rem; /* 10px */
-  --font-size-xs: 0.6875rem; /* 11px */
-  --font-size-sm: 0.8125rem; /* 13px */
+  --font-size-2xs: 0.625rem;  /* 10px */
+  --font-size-xs: 0.6875rem;  /* 11px */
+  --font-size-sm: 0.8125rem;  /* 13px */
   --font-size-base: 0.875rem; /* 14px */
   --font-size-md: 1rem;       /* 16px */
   --font-size-lg: 1.125rem;   /* 18px */
   --font-size-xl: 1.375rem;   /* 22px */
-  --font-size-2xl: 1.75rem;   /* 28px */
-  --font-size-3xl: 2.25rem;   /* 36px */
+  --font-size-2xl: 1.625rem;  /* 26px */
+  --font-size-3xl: 2.125rem;  /* 34px */
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --font-weight-black: 800;
+  --font-weight-bold: 650;
+  --font-weight-black: 700;
 
   --line-height-tight: 1.2;
   --line-height-base: 1.5;
   --line-height-relaxed: 1.65;
 
-  /* Radii */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
+  /* Radii: 6px is the card radius; pills stay round. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
   --radius-full: 9999px;
 
-  /* Layout Dimensions */
-  --header-height: 72px;
-  --sidebar-width: 260px;
-  --content-max-width: 1720px;
+  /* Layout */
+  --header-height: 52px;
+  --sidebar-width: 232px;
+  --content-max-width: 1680px;
   --drawer-width: 480px;
 
-  /* Transitions */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ==========================================================================
-   DARK THEME (Default for Analyst & Responder Command Workspaces)
-   Deep charcoal & navy tactical surfaces with restrained glowing cyan accents
+   DARK: the operations console (analyst and responder default)
    ========================================================================== */
 [data-theme="dark"] {
-  --color-bg-app: #070d17;
-  --color-bg-surface: #0d1726;
-  --color-bg-surface-elevated: #132238;
-  --color-bg-surface-subtle: #0f1c2e;
-  --color-bg-surface-muted: #172a44;
-  --color-bg-card-header: #101e33;
+  color-scheme: dark;
 
-  --color-border: #1e3352;
-  --color-border-subtle: #15263d;
-  --color-border-strong: #2c4c78;
-  --color-border-glow: rgba(0, 229, 201, 0.25);
+  --color-bg-app: #09090b;
+  --color-bg-surface: #111113;
+  --color-bg-surface-elevated: #18181b;
+  --color-bg-surface-subtle: #0e0e10;
+  --color-bg-surface-muted: #1f1f23;
+  --color-bg-card-header: #111113;
 
-  /* Typography */
-  --color-text-primary: #f0f6fc;
-  --color-text-secondary: #9db2cc;
-  --color-text-muted: #647d9c;
-  --color-text-inverse: #070d17;
-  --color-text-inverse-muted: #334e68;
+  --color-border: #27272a;
+  --color-border-subtle: #1c1c1f;
+  --color-border-strong: #3f3f46;
+  --color-border-glow: rgba(129, 140, 248, 0.28);
 
-  /* Command Accents */
-  --color-accent-primary: #00e5c9; /* Electric Cyan */
-  --color-accent-primary-hover: #00c7af;
-  --color-accent-primary-subtle: rgba(0, 229, 201, 0.12);
-  --color-accent-primary-border: rgba(0, 229, 201, 0.35);
+  --color-text-primary: #f4f4f5;
+  --color-text-secondary: #a1a1aa;
+  --color-text-muted: #71717a;
+  --color-text-inverse: #09090b;
+  --color-text-inverse-muted: #52525b;
 
-  --color-accent-blue: #38bdf8;   /* Sky Blue */
-  --color-accent-blue-hover: #0ea5e9;
+  /* Accent: indigo. The names keep their old roles so existing components restyle without edits. */
+  --color-accent-primary: #818cf8;
+  --color-accent-primary-hover: #6366f1;
+  --color-accent-primary-subtle: rgba(129, 140, 248, 0.12);
+  --color-accent-primary-border: rgba(129, 140, 248, 0.38);
+
+  --color-accent-blue: #7dd3fc;
+  --color-accent-blue-hover: #38bdf8;
   --color-accent-blue-subtle: rgba(56, 189, 248, 0.12);
   --color-accent-blue-border: rgba(56, 189, 248, 0.35);
 
-  --color-accent-teal: #14b8a6;   /* Tactical Teal */
-  --color-accent-teal-subtle: rgba(20, 184, 166, 0.12);
-  --color-accent-teal-border: rgba(20, 184, 166, 0.35);
+  --color-accent-teal: #34d399;
+  --color-accent-teal-subtle: rgba(52, 211, 153, 0.12);
+  --color-accent-teal-border: rgba(52, 211, 153, 0.35);
 
-  /* Semantic Status Tokens - Dark Mode */
-  --status-supported-bg: rgba(20, 184, 166, 0.15);
-  --status-supported-text: #2dd4bf;
-  --status-supported-border: rgba(45, 212, 191, 0.35);
+  /* Evidence status (information quality). Never reused for hazard severity. */
+  --status-supported-bg: rgba(52, 211, 153, 0.12);
+  --status-supported-text: #34d399;
+  --status-supported-border: rgba(52, 211, 153, 0.35);
 
-  --status-ageing-bg: rgba(245, 158, 11, 0.15);
+  --status-ageing-bg: rgba(251, 191, 36, 0.12);
   --status-ageing-text: #fbbf24;
   --status-ageing-border: rgba(251, 191, 36, 0.35);
 
-  --status-contested-bg: rgba(239, 68, 68, 0.18);
+  --status-contested-bg: rgba(248, 113, 113, 0.13);
   --status-contested-text: #f87171;
   --status-contested-border: rgba(248, 113, 113, 0.4);
 
-  --status-unknown-bg: rgba(148, 163, 184, 0.12);
-  --status-unknown-text: #cbd5e1;
-  --status-unknown-border: rgba(148, 163, 184, 0.25);
+  --status-unknown-bg: rgba(161, 161, 170, 0.12);
+  --status-unknown-text: #d4d4d8;
+  --status-unknown-border: rgba(161, 161, 170, 0.28);
 
-  --status-delayed-bg: rgba(168, 85, 247, 0.15);
+  --status-delayed-bg: rgba(192, 132, 252, 0.13);
   --status-delayed-text: #c084fc;
   --status-delayed-border: rgba(192, 132, 252, 0.35);
 
-  --status-pending-bg: rgba(56, 189, 248, 0.15);
+  --status-pending-bg: rgba(56, 189, 248, 0.12);
   --status-pending-text: #7dd3fc;
   --status-pending-border: rgba(125, 211, 252, 0.35);
 
-  --status-replay-bg: rgba(192, 132, 252, 0.15);
+  --status-replay-bg: rgba(192, 132, 252, 0.13);
   --status-replay-text: #d8b4fe;
   --status-replay-border: rgba(192, 132, 252, 0.4);
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
-  --shadow-xl: 0 24px 50px rgba(0, 0, 0, 0.8);
-  --shadow-glow: 0 0 20px rgba(0, 229, 201, 0.15);
+  /* Hairline surfaces: shadows only where something floats above the page. */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.6);
+  --shadow-xl: 0 24px 56px rgba(0, 0, 0, 0.7);
+  --shadow-glow: none;
 
-  /* Map Specific Tokens */
-  --map-bg: #09121f;
-  --map-grid-color: rgba(30, 51, 82, 0.4);
-  --map-land-color: #112035;
-  --map-water-color: #0b1728;
-  --map-road-color: #2a4365;
-  --map-road-glow: #00e5c9;
+  --map-bg: #09090b;
+  --map-grid-color: rgba(63, 63, 70, 0.35);
+  --map-land-color: #17171a;
+  --map-water-color: #0c1220;
+  --map-road-color: #3f3f46;
+  --map-road-glow: #818cf8;
 }
 
 /* ==========================================================================
-   LIGHT THEME (Default for General User Public Information)
-   Crisp operational slate & paper surfaces, readable contrast, restrained accents
+   LIGHT: the public reading theme
    ========================================================================== */
 :root:not([data-theme="dark"]) {
-  --color-bg-app: #f1f5f9;
+  color-scheme: light;
+
+  --color-bg-app: #fafafa;
   --color-bg-surface: #ffffff;
   --color-bg-surface-elevated: #ffffff;
-  --color-bg-surface-subtle: #f8fafc;
-  --color-bg-surface-muted: #e9eff6;
-  --color-bg-card-header: #f8fafc;
+  --color-bg-surface-subtle: #f6f6f7;
+  --color-bg-surface-muted: #ececef;
+  --color-bg-card-header: #ffffff;
 
-  --color-border: #dbe4ee;
-  --color-border-subtle: #e9eff5;
-  --color-border-strong: #cbd5e1;
-  --color-border-glow: rgba(13, 148, 136, 0.25);
+  --color-border: #e4e4e7;
+  --color-border-subtle: #efeff1;
+  --color-border-strong: #d4d4d8;
+  --color-border-glow: rgba(79, 70, 229, 0.22);
 
-  /* Typography */
-  --color-text-primary: #0a192f;
-  --color-text-secondary: #33475f;
-  --color-text-muted: #64748b;
+  --color-text-primary: #18181b;
+  --color-text-secondary: #3f3f46;
+  --color-text-muted: #71717a;
   --color-text-inverse: #ffffff;
-  --color-text-inverse-muted: #94a3b8;
+  --color-text-inverse-muted: #a1a1aa;
 
-  /* Command Accents */
-  --color-accent-primary: #0d9488; /* Deep Teal */
-  --color-accent-primary-hover: #0f766e;
-  --color-accent-primary-subtle: #e6f6f5;
-  --color-accent-primary-border: #99f6e4;
+  --color-accent-primary: #4f46e5;
+  --color-accent-primary-hover: #4338ca;
+  --color-accent-primary-subtle: #eef2ff;
+  --color-accent-primary-border: #c7d2fe;
 
-  --color-accent-blue: #0284c7;   /* Deep Blue */
-  --color-accent-blue-hover: #0369a1;
+  --color-accent-blue: #0369a1;
+  --color-accent-blue-hover: #075985;
   --color-accent-blue-subtle: #e0f2fe;
   --color-accent-blue-border: #bae6fd;
 
-  --color-accent-teal: #0f766e;
-  --color-accent-teal-subtle: #f0fdfa;
+  --color-accent-teal: #047857;
+  --color-accent-teal-subtle: #ecfdf5;
   --color-accent-teal-border: #a7f3d0;
 
-  /* Semantic Status Tokens - Light Mode */
-  --status-supported-bg: #e6f7f3;
-  --status-supported-text: #0e625c;
+  --status-supported-bg: #ecfdf5;
+  --status-supported-text: #047857;
   --status-supported-border: #a7f3d0;
 
-  --status-ageing-bg: #fff6e5;
+  --status-ageing-bg: #fffbeb;
   --status-ageing-text: #92400e;
   --status-ageing-border: #fde68a;
 
-  --status-contested-bg: #feecee;
-  --status-contested-text: #991b1b;
-  --status-contested-border: #fecdd3;
+  --status-contested-bg: #fef2f2;
+  --status-contested-text: #b91c1c;
+  --status-contested-border: #fecaca;
 
-  --status-unknown-bg: #f1f5f9;
-  --status-unknown-text: #475569;
-  --status-unknown-border: #cbd5e1;
+  --status-unknown-bg: #f4f4f5;
+  --status-unknown-text: #52525b;
+  --status-unknown-border: #d4d4d8;
 
   --status-delayed-bg: #faf5ff;
   --status-delayed-text: #7e22ce;
@@ -214,19 +214,17 @@
   --status-replay-text: #6b21a8;
   --status-replay-border: #d8b4fe;
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.1);
-  --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.12);
-  --shadow-xl: 0 20px 45px rgba(15, 23, 42, 0.16);
-  --shadow-glow: 0 0 16px rgba(13, 148, 136, 0.12);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: 0 4px 14px rgba(24, 24, 27, 0.1);
+  --shadow-lg: 0 10px 30px rgba(24, 24, 27, 0.14);
+  --shadow-xl: 0 20px 45px rgba(24, 24, 27, 0.18);
+  --shadow-glow: none;
 
-  /* Map Specific Tokens */
-  --map-bg: #e3ebf3;
-  --map-grid-color: rgba(203, 213, 225, 0.6);
-  --map-land-color: #d6e4cc;
-  --map-water-color: #cfe5f4;
+  --map-bg: #f4f4f5;
+  --map-grid-color: rgba(212, 212, 216, 0.6);
+  --map-land-color: #e7e5e4;
+  --map-water-color: #dbeafe;
   --map-road-color: #ffffff;
-  --map-road-glow: #0284c7;
+  --map-road-glow: #4f46e5;
 }

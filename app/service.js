@@ -6,6 +6,8 @@ import { fail, str, hash, instant, observation, mapCsv, object } from './validat
 import { searchPassages, comparePassages, queryEmbedding } from './features/evidence-search.js';
 
 export const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',archive:'historical_replay'})[incident.data_mode];
+// '*' means every incident (demo roles). Real accounts list their incident keys.
+export const canSee = (user, key) => !!user?.incidents.some(k => k === '*' || k === key);
 const accepted = c => ['accepted','not_required'].includes(c.review_state);
 export class Workspace {
   constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC', ai = null } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; this.ai = ai; }
@@ -16,12 +18,12 @@ export class Workspace {
   }
   async incident(c, key, user) {
     const i = await one(c,'SELECT * FROM core.incidents WHERE incident_key=$1',[key]);
-    if (!i || (i.visibility !== 'public' && !user?.incidents.includes(key))) fail('Incident not found.',404);
+    if (!i || (i.visibility !== 'public' && !canSee(user,key))) fail('Incident not found.',404);
     return i;
   }
   permitted(user, key, roles) {
     if (!user) fail('Sign in to this workspace.',401);
-    if (!roles.includes(user.role) || !user.incidents.includes(key)) fail('This account cannot perform that action in this incident.',403);
+    if (!roles.includes(user.role) || !canSee(user,key)) fail('This account cannot perform that action in this incident.',403);
   }
   async cutoff(c, supplied) {
     const {now} = await one(c,'SELECT ops.server_now() AS now');
@@ -32,8 +34,8 @@ export class Workspace {
   async bootstrap(user) {
     return this.db.transaction('read',async c => {
       const incidents = (await c.query(`SELECT incident_key,name,hazard_type,data_mode,description FROM core.incidents
-        WHERE visibility='public' OR incident_key=ANY($1::text[])
-        ORDER BY (data_mode='live') DESC,started_at DESC NULLS LAST,incident_key`,[user?.incidents ?? []])).rows;
+        WHERE visibility='public' OR $2::boolean OR incident_key=ANY($1::text[])
+        ORDER BY (data_mode='live') DESC,started_at DESC NULLS LAST,incident_key`,[user?.incidents ?? [],!!user?.incidents.includes("*")])).rows;
       const variables = (await c.query(`SELECT v.variable_key,v.display_name,v.value_kind,v.canonical_unit,
         u.symbol AS unit_symbol,v.allowed_values,v.valid_min,v.valid_max
         FROM ref.variables v LEFT JOIN ref.units u ON u.unit_key=v.canonical_unit ORDER BY v.display_name`)).rows;
@@ -109,7 +111,7 @@ export class Workspace {
       const channels=(await c.query(`SELECT w.channel FROM workspace.incident_channels w JOIN core.datasets d USING(dataset_id)
         WHERE w.incident_id=$1 AND d.active AND d.requires_review AND d.data_mode=$2`,[incident.incident_id,incident.data_mode])).rows.map(r=>r.channel);
       let replay_range=null;
-      if(user?.role==='analyst' && user.incidents.includes(key)) {
+      if(user?.role==='analyst' && canSee(user,key)) {
         const range=await one(c,`SELECT min(k.knowledge_at) AS first_known_at,ops.server_now() AS server_now
           FROM core.records_known_at($1,ops.server_now()) r
           JOIN core.record_knowledge k USING(record_id)
@@ -332,6 +334,60 @@ export class Workspace {
         ORDER BY d.title`,[incident.incident_id])).rows;
     });
   }
+  // Verification tasks are created and moved along by the engine (app/engine). Analysts see every task with the evidence
+  // that answers it; a responder sees only the ones still open.
+  async tasks(key,user) {
+    this.permitted(user,key,['analyst','responder']);
+    return this.db.transaction('read',async c=>{
+      const incident=await this.incident(c,key,user);
+      const tasks=(await c.query(`SELECT t.task_id,t.status,t.priority_rank,t.priority_policy,t.priority_factors,t.reason_codes,t.required_observation,
+          t.assigned_role,t.created_at,t.desired_observation_after,t.variable_key,e.entity_key,e.name,e.entity_type,r.resolved_at,
+          COALESCE((SELECT json_agg(json_build_object('claim_id',c.claim_id,'review_state',s.review_state,'observed_end',c.observed_end,
+              'value_num',c.value_num,'value_text',c.value_text,'unit_key',c.unit_key) ORDER BY c.observed_end DESC)
+            FROM analysis.claims c JOIN analysis.claim_review_state s USING(claim_id)
+            WHERE c.entity_id=t.entity_id AND c.variable_key=t.variable_key AND c.observed_end IS NOT NULL
+              AND (t.desired_observation_after IS NULL OR c.observed_end>=t.desired_observation_after)),'[]'::json) AS answers
+        FROM analysis.verification_tasks t JOIN core.entities e USING(entity_id)
+        JOIN core.entity_incidents ei ON ei.entity_id=e.entity_id AND ei.incident_id=$1
+        LEFT JOIN analysis.task_resolutions r USING(task_id)
+        WHERE left(t.dedupe_key,length($2))=$2 AND (NOT $3::boolean OR t.status NOT IN ('resolved','cancelled'))
+        ORDER BY (t.status IN ('resolved','cancelled')),t.priority_rank NULLS LAST,t.task_id LIMIT 300`,
+        [incident.incident_id,`${key}|`,user.role==='responder'])).rows;
+      // The reason codes are the database's own vocabulary; its descriptions are what people read.
+      const reasons=Object.fromEntries((await c.query('SELECT code,description FROM ref.reason_codes')).rows.map(r=>[r.code,r.description]));
+      return {tasks,reasons};
+    });
+  }
+  // An analyst records that reviewed evidence answers a task. The resolution itself is written by the engine's next run,
+  // because only the engine role may close a task. The database refuses evidence about another place, property or time.
+  async resolveTask(key,input,user) {
+    this.permitted(user,key,['analyst']);
+    object(input,['task_id','claim_ids','rationale'],['task_id','claim_ids','rationale']);
+    if(!/^\d+$/.test(String(input.task_id))) fail('Invalid task identifier.');
+    if(!Array.isArray(input.claim_ids) || input.claim_ids.length<1 || input.claim_ids.length>10 || !input.claim_ids.every(id=>/^\d+$/.test(String(id)))) fail('Choose one to ten reviewed reports that answer this task.');
+    const ids=[...new Set(input.claim_ids.map(String))],rationale=str(input.rationale,'Resolution note',2000);
+    return this.db.transaction('review',async c=>{
+      const incident=await this.incident(c,key,user),actor=await this.actor(c,user.actor_key);
+      const task=await one(c,`SELECT t.* FROM analysis.verification_tasks t JOIN core.entity_incidents ei ON ei.entity_id=t.entity_id AND ei.incident_id=$2
+        WHERE t.task_id=$1 AND left(t.dedupe_key,length($3))=$3`,[input.task_id,incident.incident_id,`${key}|`]);
+      if(!task) fail('Task not found.',404);
+      if(['resolved','cancelled'].includes(task.status)) fail('This task is already closed.',409);
+      const claims=(await c.query(`SELECT c.claim_id,c.entity_id,c.variable_key,c.observed_end,s.review_state,r.submitted_by
+        FROM analysis.claims c JOIN core.records r USING(record_id) JOIN analysis.claim_review_state s USING(claim_id)
+        WHERE c.claim_id=ANY($1::bigint[])`,[ids])).rows;
+      if(claims.length!==ids.length) fail('Report not found.',404);
+      for(const claim of claims) {
+        if(claim.entity_id!==task.entity_id || claim.variable_key!==task.variable_key) fail('Each report must be about the place and property this task asks about.');
+        if(!claim.observed_end || (task.desired_observation_after && claim.observed_end<task.desired_observation_after)) fail('Each report must have been observed after the task was raised.');
+        if(!['accepted','not_required'].includes(claim.review_state)) fail('Accept the report in the review queue before using it to close a task.',409);
+        if(claim.submitted_by===actor) fail('Ask another reviewer to close a task with evidence you submitted.',403);
+      }
+      const review=await one(c,`INSERT INTO analysis.review_events(reviewer_id,task_id,decision,rationale) VALUES($1,$2,'resolve',$3) RETURNING review_id,created_at`,[actor,task.task_id,rationale]);
+      for(const id of ids) await c.query('INSERT INTO analysis.review_evidence(review_id,claim_id) VALUES($1,$2)',[review.review_id,id]);
+      await c.query(`INSERT INTO ops.audit_events(actor_id,action,object_ref,outcome) VALUES($1,'task.resolve',$2,'allowed')`,[actor,`task:${task.task_id}`]);
+      return {...review,task_id:task.task_id,status:task.status,pending_engine:true};
+    });
+  }
   async checks(key,user) {
     this.permitted(user,key,['responder']);
     return this.db.transaction('read',async c=>{
@@ -339,8 +395,9 @@ export class Workspace {
       return (await c.query(`SELECT t.task_id,t.status,t.required_observation,t.variable_key,t.due_at,e.entity_key,e.name
         FROM analysis.verification_tasks t JOIN core.entities e USING(entity_id)
         JOIN core.entity_incidents ei USING(entity_id)
-        WHERE ei.incident_id=$1 AND t.assigned_actor_id=$2 AND t.status NOT IN ('resolved','cancelled')
-        ORDER BY t.priority_rank NULLS LAST,t.task_id LIMIT 100`,[incident.incident_id,actor])).rows;
+        WHERE ei.incident_id=$1 AND left(t.dedupe_key,length($3))=$3 AND t.status NOT IN ('resolved','cancelled')
+          AND (t.assigned_actor_id=$2 OR (t.assigned_actor_id IS NULL AND t.assigned_role='responder'))
+        ORDER BY t.priority_rank NULLS LAST,t.task_id LIMIT 100`,[incident.incident_id,actor,`${key}|`])).rows;
     });
   }
 }
