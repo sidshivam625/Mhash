@@ -12,9 +12,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <SecurityNoticeBanner />
       <TopBar />
-      <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 100px)' }}>
+      <div className="app-layout-container" style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 100px)' }}>
         <Sidebar />
         <main
+          className="app-main-content"
           style={{
             flex: 1,
             padding: 'var(--space-6) var(--space-8)',

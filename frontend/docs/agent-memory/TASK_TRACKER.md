@@ -22,6 +22,8 @@
 | **TASK-011** | Build Verification & Browser QA | P0 | Verified | TASK-001-010 | `npm run build` zero errors; full browser walkthrough across all 3 roles |
 | **TASK-015** | Light / Dark / System Theme Engine | P0 | Verified | TASK-003 | `ThemeContext.tsx` with Light/Dark/Auto modes, TopBar 3-way toggle |
 | **TASK-016** | Map Feature Layering & TypeScript Cleanup | P0 | Verified | TASK-007, TASK-015 | Active layer filtering (Shelters/Hazards/Roads); resolved all 15 TS6133 errors |
+| **TASK-017** | Visual Refinement Pass 1: Analyst Overview | P0 | Verified | TASK-016 | Map-first layout, decoupled SimulatedMapCanvas, unified status strip, restrained styling |
+| **TASK-018** | MapLibre GL JS GIS Integration | P0 | Verified | TASK-017 | Interactive GIS basemaps (CARTO Dark/Positron, Esri Satellite, OpenTopoMap), vector fallback toggle, realistic coordinates, zero token dependency, build passes |
 
 ---
 

@@ -5,11 +5,11 @@ export const SecurityNoticeBanner: React.FC = () => {
   return (
     <div
       style={{
-        backgroundColor: '#fffbeb',
-        borderBottom: '1px solid #fef3c7',
-        color: '#92400e',
-        fontSize: 'var(--font-size-xs)',
-        padding: '6px var(--space-4)',
+        backgroundColor: 'var(--status-ageing-bg)',
+        borderBottom: '1px solid var(--status-ageing-border)',
+        color: 'var(--status-ageing-text)',
+        fontSize: '11px',
+        padding: '5px var(--space-4)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

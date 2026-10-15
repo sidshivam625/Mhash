@@ -2,10 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useIncident } from '../../app/context/IncidentContext';
 import { evidenceService } from '../../services/evidenceService';
 import { EvidenceRecord } from '../../types/evidence';
-import { MetricCard } from '../../components/ui/MetricCard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { IllustrativeMapPanel } from '../../components/evidence/IllustrativeMapPanel';
-import { Layers, Clock, AlertTriangle, Radio, Play, PlusCircle, Activity, Eye, ArrowUpRight } from 'lucide-react';
+import { Clock, AlertTriangle, Play, PlusCircle, Eye, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 
 interface AnalysisOverviewPageProps {
   onNavigateView: (view: string) => void;
@@ -32,190 +31,361 @@ export const AnalysisOverviewPage: React.FC<AnalysisOverviewPageProps> = ({
     });
   }, [selectedIncident]);
 
+  const ageingCount = evidenceList.filter((e) => e.status === 'ageing').length;
+  const contestedCount = evidenceList.filter((e) => e.status === 'contested').length;
+  const supportedCount = evidenceList.filter((e) => e.status === 'supported').length;
+
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-      {/* Top Header with Trust Health & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      {/* 1. Incident Workspace Header & Operational Context */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          gap: 'var(--space-3)',
+          borderBottom: '1px solid var(--color-border)',
+          paddingBottom: 'var(--space-3)'
+        }}
+      >
         <div>
-          <div style={{ fontSize: 'var(--font-size-2xs)', fontWeight: 'var(--font-weight-black)', color: 'var(--color-accent-primary)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-            ANALYST COMMAND CENTER · EVIDENCE ASSESSMENT
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '2px' }}>
+            <span>Analyst Workspace</span>
+            <span>/</span>
+            <span style={{ color: 'var(--color-text-secondary)', fontWeight: '500' }}>Geospatial Intelligence Overview</span>
           </div>
-          <h1 style={{ fontSize: 'var(--font-size-2xl)', marginTop: '2px', color: 'var(--color-text-primary)' }}>
-            Spatial Intelligence & Provenance Dashboard
+
+          <h1 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0, letterSpacing: '-0.01em' }}>
+            {selectedIncident ? selectedIncident.title : 'Tohoku Coastal Surge'} — Evidence & Provenance Assessment
           </h1>
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)', marginTop: '2px', maxWidth: '820px' }}>
-            Audit source independence, condition decay, and conflicting observation chains. Map-anchored assessment for emergency decision support.
-          </p>
+
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-4)', fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '4px' }}>
+            <span>
+              <strong>Region:</strong> {selectedIncident ? selectedIncident.region : 'Sector A Coastal Corridor'}
+            </span>
+            <span>·</span>
+            <span>
+              <strong>Hazard Type:</strong> {selectedIncident ? selectedIncident.hazardType : 'Coastal Water Surge'}
+            </span>
+            <span>·</span>
+            <span>
+              <strong>Status:</strong> Active Intelligence Assessment
+            </span>
+            <span>·</span>
+            <span>
+              <strong>Monitoring Sources:</strong> 14 Ingestion Channels
+            </span>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-          <button className="btn" onClick={() => onNavigateView('replay')}>
-            <Play size={14} style={{ color: 'var(--color-accent-primary)' }} />
+        {/* Primary Operational Action Buttons */}
+        <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
+          <button className="btn btn-sm" onClick={() => onNavigateView('replay')} title="Simulate causal state at earlier cutoff time">
+            <Play size={13} style={{ color: 'var(--color-accent-primary)' }} />
             <span>Historical Replay</span>
           </button>
-          <button className="btn btn-primary" onClick={() => onNavigateView('tasks')}>
+          <button className="btn btn-sm btn-primary" onClick={() => onNavigateView('tasks')}>
             <span>Verification Queue (08)</span>
           </button>
         </div>
       </div>
 
-      {/* Metrics Row (Inspired by Reference C: Incident Health Gauge + Threat Metrics) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 'var(--space-3)' }}>
-        {/* Trust Health Score Card */}
-        <div
-          className="card"
-          style={{
-            padding: 'var(--space-4)',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            borderLeft: '4px solid var(--color-accent-primary)'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-text-secondary)' }}>
+      {/* 2. Unified Information Quality & Status Strip (Restrained, high-density, no excess cards) */}
+      <div
+        className="analyst-metrics-bar"
+        style={{
+          display: 'grid',
+          backgroundColor: 'var(--color-bg-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: 'var(--radius-md)',
+          padding: 'var(--space-3) var(--space-4)',
+          gap: 'var(--space-4)',
+          alignItems: 'center'
+        }}
+      >
+        {/* Trust Index Metric (Demo Placeholder) */}
+        <div style={{ borderRight: '1px solid var(--color-border)', paddingRight: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: '500' }}>
               Information Trust Index
             </span>
-            <Activity size={16} style={{ color: 'var(--color-accent-primary)' }} />
+            <span
+              style={{
+                fontSize: '9px',
+                fontWeight: '600',
+                padding: '1px 5px',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--color-bg-surface-elevated)',
+                color: 'var(--color-text-muted)',
+                border: '1px solid var(--color-border)'
+              }}
+              title="Illustrative demo placeholder — not calibrated model output"
+            >
+              Demo Placeholder
+            </span>
           </div>
-          <div style={{ marginTop: 'var(--space-2)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-              <span style={{ fontSize: 'var(--font-size-2xl)', fontWeight: 'var(--font-weight-black)', color: 'var(--color-text-primary)' }}>
-                84
-              </span>
-              <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>/ 100</span>
-              <span style={{ fontSize: '10px', fontWeight: 'bold', padding: '1px 6px', borderRadius: '4px', backgroundColor: 'var(--status-supported-bg)', color: 'var(--status-supported-text)' }}>
-                STABLE
-              </span>
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-              Heuristic trust score · 4 active origin groups
-            </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
+            <span style={{ fontSize: 'var(--font-size-2xl)', fontWeight: '800', color: 'var(--color-text-primary)', lineHeight: 1 }}>
+              84
+            </span>
+            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>/ 100</span>
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: '600',
+                padding: '1px 6px',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--status-supported-bg)',
+                color: 'var(--status-supported-text)',
+                marginLeft: '4px'
+              }}
+            >
+              Sample Stable
+            </span>
+          </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+            * Illustrative model score (not live)
           </div>
         </div>
 
-        <MetricCard label="Claims Assessed" value="128" subtext="Incident Evidence Register" icon={Layers} accentColor="#0284c7" />
-        <MetricCard label="Needs Reconfirmation" value="06" subtext="Pre-surge condition flag" icon={Clock} accentColor="#f59e0b" iconBgColor="rgba(245, 158, 11, 0.15)" />
-        <MetricCard label="Unresolved Conflicts" value="02" subtext="Comparable claim disputes" icon={AlertTriangle} accentColor="#ef4444" iconBgColor="rgba(239, 68, 68, 0.15)" />
-        <MetricCard label="Source Feed Delay" value="01" subtext="SCADA heartbeat overdue" icon={Radio} accentColor="#8b5cf6" iconBgColor="rgba(139, 92, 246, 0.15)" />
+        {/* Total Evaluated Claims */}
+        <div style={{ borderRight: '1px solid var(--color-border)', paddingRight: 'var(--space-3)' }}>
+          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Total Assessed Claims</div>
+          <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: '700', color: 'var(--color-text-primary)', marginTop: '2px' }}>
+            {evidenceList.length}
+          </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-secondary)', marginTop: '1px' }}>
+            Across {new Set(evidenceList.map((e) => e.locationScope).filter(Boolean)).size || 1} spatial sectors
+          </div>
+        </div>
+
+        {/* Needs Reconfirmation (Ageing) */}
+        <div style={{ borderRight: '1px solid var(--color-border)', paddingRight: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--status-ageing-text)' }}>
+            <Clock size={12} />
+            <span>Needs Reconfirmation</span>
+          </div>
+          <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: '700', color: 'var(--status-ageing-text)', marginTop: '2px' }}>
+            {ageingCount.toString().padStart(2, '0')}
+          </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '1px' }}>
+            Pre-surge observation age
+          </div>
+        </div>
+
+        {/* Unresolved Conflicts */}
+        <div style={{ borderRight: '1px solid var(--color-border)', paddingRight: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--status-contested-text)' }}>
+            <AlertTriangle size={12} />
+            <span>Contested Claims</span>
+          </div>
+          <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: '700', color: 'var(--status-contested-text)', marginTop: '2px' }}>
+            {contestedCount.toString().padStart(2, '0')}
+          </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '1px' }}>
+            Conflicting source chains
+          </div>
+        </div>
+
+        {/* Verified / Consistent Claims */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--status-supported-text)' }}>
+            <CheckCircle2 size={12} />
+            <span>Supported Claims</span>
+          </div>
+          <div style={{ fontSize: 'var(--font-size-lg)', fontWeight: '700', color: 'var(--status-supported-text)', marginTop: '2px' }}>
+            {supportedCount}
+          </div>
+          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '1px' }}>
+            Corroborated by field/SCADA
+          </div>
+        </div>
       </div>
 
-      {/* Main Command Grid: Geospatial Map + Selected Claim Inspector */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(380px, 1fr)', gap: 'var(--space-5)' }}>
-        {/* Tactical Map & Claim Register Card */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Geospatial Evidence Map</h2>
-              <p className="card-subtitle">Select any pin or register row below to load provenance breakdown</p>
+      {/* 3. Primary Intelligence Workspace: Map-Dominant Grid + Focused Evidence Inspector */}
+      <div className="analyst-workspace-grid" style={{ display: 'grid', gap: 'var(--space-4)', alignItems: 'start' }}>
+        {/* Left Column: Generous Geospatial Map Viewport + Claims Register */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          {/* Geospatial Map Container (Visually dominant with 500px vertical space) */}
+          <div
+            style={{
+              backgroundColor: 'var(--color-bg-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-md)',
+              padding: 'var(--space-3)',
+              boxShadow: 'var(--shadow-xs)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
+              <div>
+                <h2 style={{ fontSize: 'var(--font-size-sm)', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 }}>
+                  Geospatial Evidence Viewport
+                </h2>
+                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                  Interactive spatial map of asset claims, flood extents, and telemetry nodes
+                </span>
+              </div>
+              <button
+                className="btn btn-sm"
+                onClick={() => onNavigateView('evidence')}
+                style={{ padding: '3px 8px', fontSize: '11px' }}
+              >
+                <span>Full Evidence Register</span>
+                <ArrowUpRight size={12} />
+              </button>
             </div>
-            <button className="btn btn-sm" onClick={() => onNavigateView('evidence')}>
-              <span>Full Register</span>
-              <ArrowUpRight size={13} />
-            </button>
-          </div>
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', padding: 'var(--space-4)' }}>
+
+            {/* Generous 500px Map Canvas */}
             <IllustrativeMapPanel
               onSelectFeature={(id) => {
                 const found = evidenceList.find((e) => e.id === id);
                 if (found) setSelectedClaim(found);
               }}
               selectedFeatureId={selectedClaim?.id}
-              height="380px"
+              height="500px"
             />
+          </div>
 
-            {/* Quick Claims Table */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
-                <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>
-                  Priority Evaluated Claims ({evidenceList.length})
-                </span>
-                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Click to inspect provenance</span>
-              </div>
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Entity & Property</th>
-                      <th>Asserted Condition</th>
-                      <th>Source Channel</th>
-                      <th>Observed UTC</th>
-                      <th>Assessment State</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {evidenceList.map((e) => {
-                      const isSelected = selectedClaim?.id === e.id;
-                      return (
-                        <tr
-                          key={e.id}
-                          onClick={() => setSelectedClaim(e)}
-                          style={{
-                            cursor: 'pointer',
-                            backgroundColor: isSelected ? 'var(--color-accent-primary-subtle)' : undefined
-                          }}
-                        >
-                          <td>
-                            <div style={{ fontWeight: 'bold', color: 'var(--color-text-primary)' }}>{e.entityName}</div>
-                            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{e.featureName}</div>
-                          </td>
-                          <td>
-                            <span style={{ fontWeight: '500' }}>{e.value}</span>
-                          </td>
-                          <td style={{ fontSize: '11px' }}>{e.sourceName.split('·')[0]}</td>
-                          <td className="mono" style={{ fontSize: '11px' }}>{new Date(e.observedAt).toUTCString().slice(17, 22)}</td>
-                          <td>
-                            <StatusBadge status={e.status} label={e.statusLabel} severity={e.severityLevel} size="sm" />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+          {/* Quick Evaluated Claims Table (Directly beneath map for seamless spatial correlation) */}
+          <div
+            style={{
+              backgroundColor: 'var(--color-bg-surface)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-md)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                padding: 'var(--space-2) var(--space-4)',
+                backgroundColor: 'var(--color-bg-card-header)',
+                borderBottom: '1px solid var(--color-border-subtle)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-secondary)', letterSpacing: '0.02em' }}>
+                Priority Evaluated Claims ({evidenceList.length})
+              </span>
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                Select row to inspect provenance
+              </span>
+            </div>
+
+            <div className="table-container" style={{ maxHeight: '280px', overflowY: 'auto' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Entity & Monitored Property</th>
+                    <th>Asserted Condition</th>
+                    <th>Source Channel</th>
+                    <th>Observed (UTC)</th>
+                    <th>Assessment State</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evidenceList.map((e) => {
+                    const isSelected = selectedClaim?.id === e.id;
+                    return (
+                      <tr
+                        key={e.id}
+                        onClick={() => setSelectedClaim(e)}
+                        style={{
+                          cursor: 'pointer',
+                          backgroundColor: isSelected ? 'var(--color-accent-primary-subtle)' : undefined
+                        }}
+                      >
+                        <td>
+                          <div style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>{e.entityName}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{e.featureName}</div>
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: '500', color: 'var(--color-text-secondary)' }}>{e.value}</span>
+                        </td>
+                        <td style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{e.sourceName.split('·')[0]}</td>
+                        <td className="mono" style={{ fontSize: '11px', fontVariantNumeric: 'tabular-nums' }}>
+                          {new Date(e.observedAt).toUTCString().slice(17, 22)}
+                        </td>
+                        <td>
+                          <StatusBadge status={e.status} label={e.statusLabel} severity={e.severityLevel} size="sm" />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        {/* Selected Claim "Why this assessment?" Inspector Card */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div className="card-header">
+        {/* Right Column: Evidence Inspector Panel ("Why this assessment?") */}
+        <div
+          style={{
+            backgroundColor: 'var(--color-bg-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-md)',
+            display: 'flex',
+            flexDirection: 'column',
+            position: 'sticky',
+            top: 'calc(var(--header-height) + 16px)'
+          }}
+        >
+          {/* Header */}
+          <div
+            style={{
+              padding: 'var(--space-3) var(--space-4)',
+              borderBottom: '1px solid var(--color-border)',
+              backgroundColor: 'var(--color-bg-card-header)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}
+          >
             <div>
-              <h2 className="card-title">Why this assessment?</h2>
-              <p className="card-subtitle">Causal reasoning & timestamp provenance</p>
+              <h2 style={{ fontSize: 'var(--font-size-sm)', fontWeight: '700', color: 'var(--color-text-primary)', margin: 0 }}>
+                Why this assessment?
+              </h2>
+              <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
+                Causal reasoning & timestamp provenance
+              </span>
             </div>
             {selectedClaim && (
               <StatusBadge status={selectedClaim.status} label={selectedClaim.statusLabel} severity={selectedClaim.severityLevel} size="sm" />
             )}
           </div>
 
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', flex: 1 }}>
+          {/* Inspector Body */}
+          <div style={{ padding: 'var(--space-4)', display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             {selectedClaim ? (
               <>
-                {/* Target Summary */}
-                <div style={{ padding: 'var(--space-3)', backgroundColor: 'var(--color-bg-surface-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Selected Target Entity</div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-md)', color: 'var(--color-text-primary)', marginTop: '2px' }}>
+                {/* 1. Target Entity Header */}
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: '500' }}>
+                    Focused Target Entity
+                  </div>
+                  <div style={{ fontSize: 'var(--font-size-md)', fontWeight: '700', color: 'var(--color-text-primary)', marginTop: '1px' }}>
                     {selectedClaim.entityName}
                   </div>
-                  <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
                     <strong>{selectedClaim.featureName}:</strong> {selectedClaim.value}
                   </div>
                 </div>
 
-                {/* System Reasoning */}
-                <div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-xs)', marginBottom: '4px', color: 'var(--color-text-primary)' }}>
-                    Assessment Rationale:
+                {/* 2. Assessment Rationale (Restrained callout, no sci-fi glow) */}
+                <div style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 'var(--space-3)' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                    Assessment Rationale
                   </div>
                   <div
                     style={{
                       padding: 'var(--space-3)',
-                      backgroundColor: 'var(--color-accent-primary-subtle)',
+                      backgroundColor: 'var(--color-bg-surface-subtle)',
                       borderLeft: '3px solid var(--color-accent-primary)',
-                      borderRadius: '0 var(--radius-md) var(--radius-md) 0',
-                      fontSize: 'var(--font-size-xs)',
-                      lineHeight: '1.6',
+                      borderRadius: '0 var(--radius-sm) var(--radius-sm) 0',
+                      fontSize: '12px',
+                      lineHeight: '1.5',
                       color: 'var(--color-text-primary)'
                     }}
                   >
@@ -223,68 +393,125 @@ export const AnalysisOverviewPage: React.FC<AnalysisOverviewPageProps> = ({
                   </div>
                 </div>
 
-                {/* Strict Timestamp Provenance */}
-                <div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-xs)', marginBottom: '4px', color: 'var(--color-text-primary)' }}>
-                    Timestamp Provenance:
+                {/* 3. Strict 3-Timestamp Provenance (Clean tabular comparison) */}
+                <div style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 'var(--space-3)' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)', marginBottom: '4px' }}>
+                    Causal Timestamp Provenance
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', backgroundColor: 'var(--color-bg-surface-subtle)', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', fontSize: '11px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>1. Observed (Physical Time):</span>
-                      <span className="mono" style={{ fontWeight: 'bold' }}>{new Date(selectedClaim.observedAt).toUTCString().slice(17, 22)} UTC</span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                      backgroundColor: 'var(--color-bg-surface-subtle)',
+                      padding: 'var(--space-2) var(--space-3)',
+                      borderRadius: 'var(--radius-sm)',
+                      fontSize: '11px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ color: 'var(--color-text-muted)' }}>1. Observed (Field Reality):</span>
+                      <span className="mono" style={{ fontWeight: '600', color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {new Date(selectedClaim.observedAt).toUTCString().slice(17, 22)} UTC
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ color: 'var(--color-text-muted)' }}>2. Published by Source:</span>
-                      <span className="mono">{new Date(selectedClaim.publishedAt).toUTCString().slice(17, 22)} UTC</span>
+                      <span className="mono" style={{ color: 'var(--color-text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {new Date(selectedClaim.publishedAt).toUTCString().slice(17, 22)} UTC
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--color-text-muted)' }}>3. Available to Platform:</span>
-                      <span className="mono" style={{ color: 'var(--color-accent-primary)', fontWeight: 'bold' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ color: 'var(--color-text-muted)' }}>3. Platform Intake Cutoff:</span>
+                      <span className="mono" style={{ fontWeight: '600', color: 'var(--color-accent-primary)', fontVariantNumeric: 'tabular-nums' }}>
                         {new Date(selectedClaim.availableAt).toUTCString().slice(17, 22)} UTC
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Origin Group & Producer */}
-                <div style={{ fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '3px', color: 'var(--color-text-secondary)' }}>
-                  <div><strong>Source Channel:</strong> {selectedClaim.sourceName}</div>
-                  <div><strong>Origin Group ID:</strong> <span className="mono" style={{ backgroundColor: 'var(--color-bg-surface-elevated)', padding: '1px 5px', borderRadius: '3px', border: '1px solid var(--color-border)' }}>{selectedClaim.originId}</span></div>
-                  <div><strong>Geographic Scope:</strong> {selectedClaim.locationScope || 'Regional'}</div>
+                {/* 4. Origin & Channel Attribution */}
+                <div style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 'var(--space-3)', fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Source Channel:</span>
+                    <span style={{ color: 'var(--color-text-primary)', fontWeight: '500' }}>{selectedClaim.sourceName}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Origin ID:</span>
+                    <span className="mono" style={{ color: 'var(--color-text-secondary)' }}>{selectedClaim.originId}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--color-text-muted)' }}>Geographic Scope:</span>
+                    <span style={{ color: 'var(--color-text-primary)' }}>{selectedClaim.locationScope || 'Sector A'}</span>
+                  </div>
                 </div>
 
-                {/* Analytical Heuristics */}
-                <div>
-                  <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-xs)', marginBottom: '4px', color: 'var(--color-text-primary)' }}>
-                    Analytical Metrics:
+                {/* 5. Heuristic Quality Indices (Subtle presentation, labelled as demo indicator) */}
+                <div style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 'var(--space-3)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--color-text-secondary)' }}>
+                      Heuristic Indices
+                    </span>
+                    <span style={{ fontSize: '9px', color: 'var(--color-text-muted)', padding: '0 4px', backgroundColor: 'var(--color-bg-surface-elevated)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-xs)' }}>
+                      Demo Indicator
+                    </span>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-2)' }}>
-                    <div style={{ padding: 'var(--space-2) var(--space-3)', backgroundColor: 'var(--color-bg-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
+                    <div
+                      style={{
+                        padding: '6px var(--space-2)',
+                        backgroundColor: 'var(--color-bg-surface-subtle)',
+                        borderRadius: 'var(--radius-xs)',
+                        border: '1px solid var(--color-border-subtle)'
+                      }}
+                    >
                       <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Freshness Index</div>
-                      <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-md)' }}>{selectedClaim.freshnessIndex ?? 0.42}</div>
+                      <div className="mono" style={{ fontWeight: '700', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)', marginTop: '2px' }}>
+                        {selectedClaim.freshnessIndex ?? 0.42}
+                      </div>
                     </div>
-                    <div style={{ padding: 'var(--space-2) var(--space-3)', backgroundColor: 'var(--color-bg-surface-subtle)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
+                    <div
+                      style={{
+                        padding: '6px var(--space-2)',
+                        backgroundColor: 'var(--color-bg-surface-subtle)',
+                        borderRadius: 'var(--radius-xs)',
+                        border: '1px solid var(--color-border-subtle)'
+                      }}
+                    >
                       <div style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>Conflict Score</div>
-                      <div style={{ fontWeight: 'bold', fontSize: 'var(--font-size-md)' }}>{selectedClaim.conflictScore ?? 0.67}</div>
+                      <div className="mono" style={{ fontWeight: '700', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-primary)', marginTop: '2px' }}>
+                        {selectedClaim.conflictScore ?? 0.67}
+                      </div>
                     </div>
+                  </div>
+                  <div style={{ fontSize: '9px', color: 'var(--color-text-muted)', marginTop: '3px' }}>
+                    * Illustrative values from mock fixture — not calibrated model output.
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'auto', paddingTop: 'var(--space-3)', borderTop: '1px solid var(--color-border)' }}>
-                  <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => onCreateTask(selectedClaim)}>
-                    <PlusCircle size={14} />
-                    <span>Create Verification Task</span>
+                {/* 6. Contextual Verification Actions */}
+                <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)', paddingTop: 'var(--space-3)', borderTop: '1px solid var(--color-border)' }}>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    style={{ flex: 1 }}
+                    onClick={() => onCreateTask(selectedClaim)}
+                  >
+                    <PlusCircle size={13} />
+                    <span>Create Field Target</span>
                   </button>
-                  <button className="btn btn-sm" onClick={() => onOpenEvidence(selectedClaim.id)}>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => onOpenEvidence(selectedClaim.id)}
+                    title="Open full slide-out audit drawer"
+                  >
                     <Eye size={13} />
-                    <span>Open Drawer</span>
+                    <span>Audit Drawer</span>
                   </button>
                 </div>
               </>
             ) : (
               <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', textAlign: 'center', padding: 'var(--space-8)' }}>
-                Select a claim on the left to inspect its assessment rationale.
+                Select a claim from the map or register to inspect its causal assessment.
               </div>
             )}
           </div>
