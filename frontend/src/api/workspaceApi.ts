@@ -11,7 +11,6 @@ const incident = (key: string) => `/api/incidents/${encodeURIComponent(key)}`;
 
 export const workspaceApi = {
   bootstrap: (signal?: AbortSignal) => http.get<Bootstrap>('/api/bootstrap', undefined, signal),
-  login: (token: string) => http.post<{ user: SessionUser }>('/api/session', { token }),
   demoLogin: (role: Role) => http.post<{ user: SessionUser }>('/api/session', { role }),
   logout: () => http.post<{ ok: true }>('/api/logout'),
 

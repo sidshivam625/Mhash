@@ -25,18 +25,19 @@ const VERDICT: Record<Verdict, { label: string; tone: Tone }> = {
 };
 
 function Result({ result }: { result: RumorResult }) {
+  const { t } = useLanguage();
   return (
     <div className="stack">
       <p className="lede">{result.headline}</p>
       {result.own_card && (
-        <Notice tone="info" title="This is a card we made">
+        <Notice tone="info" title={t('This is a card we made')}>
           <ul className="plain-list">{result.own_card.changed.map(change => <li key={change.id}>{change.text}</li>)}</ul>
         </Notice>
       )}
       <ul className="verdict-list">
         {result.claims.map((claim, i) => (
           <li key={i}>
-            <Badge tone={VERDICT[claim.verdict].tone} small>{VERDICT[claim.verdict].label}</Badge>
+            <Badge tone={VERDICT[claim.verdict].tone} small>{t(VERDICT[claim.verdict].label as Parameters<typeof t>[0])}</Badge>
             {claim.quote && <blockquote>“{claim.quote}”</blockquote>}
             <p>{claim.explanation}</p>
           </li>
@@ -59,7 +60,7 @@ function Result({ result }: { result: RumorResult }) {
 
 export function CheckerPanel({ features }: { features: Features }) {
   const { incident_key } = useRequiredIncident();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,24 +71,24 @@ export function CheckerPanel({ features }: { features: Features }) {
     setBusy(true); setError('');
     try {
       const file = fileInput.current?.files?.[0];
-      if (file && file.size > MAX_SCREENSHOT_BYTES) throw new Error('Use a screenshot under 3 MB.');
+      if (file && file.size > MAX_SCREENSHOT_BYTES) throw new Error(t('Use a screenshot under 3 MB.'));
       setResult(await publicApi.rumorCheck(incident_key, {
         text: text || undefined, lang: language,
         ...(file ? { card_code: await scanCardCode(file), image: { mime: file.type, data: await fileToBase64(file) } } : {})
       }));
-    } catch (e) { setResult(null); setError(e instanceof Error ? e.message : 'Could not check that.'); }
+    } catch (e) { setResult(null); setError(e instanceof Error ? e.message : t('Could not check that.')); }
     finally { setBusy(false); }
   }
 
   return (
-    <Panel eyebrow="CHECK A MESSAGE" title="Got a forward? See how it compares.">
+    <Panel eyebrow={t('CHECK A MESSAGE')} title={t('Got a forward? See how it compares.')}>
       <div className="stack">
-        <p className="hint">We compare it with our reports. We do not say whether anyone is lying. If it is one of our own cards, we say what has changed since.</p>
-        <Field label="Message"><textarea className="textarea" rows={4} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder="Paste the forwarded message here…" /></Field>
+        <p className="hint">{t('We compare it with our reports. We do not say whether anyone is lying. If it is one of our own cards, we say what has changed since.')}</p>
+        <Field label={t('Message')}><textarea className="textarea" rows={4} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder={t('Paste the forwarded message here…')} /></Field>
         {features.screenshots
-          ? <Field label="Or a screenshot"><input ref={fileInput} className="input" type="file" accept="image/png,image/jpeg,image/webp" /></Field>
-          : <p className="hint">Screenshots need the AI service, which is not enabled for public content here. Paste the text instead.</p>}
-        <div><Button variant="primary" onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Check it'}</Button></div>
+          ? <Field label={t('Or a screenshot')}><input ref={fileInput} className="input" type="file" accept="image/png,image/jpeg,image/webp" /></Field>
+          : <p className="hint">{t('Screenshots need the AI service, which is not enabled for public content here. Paste the text instead.')}</p>}
+        <div><Button variant="primary" onClick={check} disabled={busy}>{t(busy ? 'Checking…' : 'Check it')}</Button></div>
         {error && <Notice tone="error">{error}</Notice>}
         {result && <Result result={result} />}
       </div>

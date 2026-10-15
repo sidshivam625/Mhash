@@ -10,9 +10,9 @@ does not predict disasters.
 ## Roles (the server is the authority)
 - **Public** (no sign-in): For you, Situation overview, Reports by source, Area status, Followed incidents, and the
   "share an observation" dialog (observations wait for review).
-- **Analyst** (access key): the above plus Analysis overview, Evidence explorer, Review queue, Historical replay,
+- **Analyst** (Google sign-in): the above plus Analysis overview, Evidence explorer, Review queue, Historical replay,
   Source health, Import desk.
-- **First-hand responder** (access key): For you, Situation overview, Evidence explorer, My field tasks, Submit
+- **First-hand responder** (Google sign-in): For you, Situation overview, Evidence explorer, My field tasks, Submit
   observation, My submissions. Responders do **not** get the analyst-only screens, because the server refuses those
   endpoints to them. If the backend's permissions change, change `src/app/navigation.ts` to match.
 - Roles come from the server's session. Never describe a hidden menu item or route guard as a security boundary.

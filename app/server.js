@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { database, dbError } from './db.js';
 import { Workspace } from './service.js';
 import { HttpError, fail, object, str } from './validation.js';
@@ -13,8 +13,8 @@ import { askText } from './features/ask.js';
 import { normalizeCode } from './features/cards.js';
 import { createStaticHandler } from './static.js';
 import { contentSecurityPolicy } from './csp.js';
+import { SignInError, authFromEnv } from './auth.js';
 
-const secureEqual=(a,b)=>{ const x=Buffer.from(a),y=Buffer.from(b); return x.length===y.length && timingSafeEqual(x,y); };
 const WEB_ROOT=new URL('../frontend/dist/',import.meta.url);
 const PUBLIC_GET=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(public|changes|silence|routes)$/;
 const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumor-check|ask)$/;
@@ -22,7 +22,7 @@ const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumo
 // First stack frame of an unexpected error, so a 503 in the logs points at a line of code.
 const errorLocation=error=>error?.stack?.split('\n')[1]?.trim()??'';
 
-export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,authMode='keys',rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
+export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,origin,secureCookies=false,trustProxy=false,authMode='none',google=null,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
   // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
   const rate={write:40,login:10,read:120,ai:20,insight:30,...rates};
   const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot);
@@ -36,8 +36,17 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
     entry.count++; limits.set(id,entry);
     if(entry.count>max) fail('Too many requests. Try again in a minute.',429);
   }
+  const cookieOf=(req,name)=>(req.headers.cookie??'').split(';').map(v=>v.trim()).find(v=>v.startsWith(`${name}=`))?.slice(name.length+1);
+  const cookie=(name,value,{maxAge,sameSite='Strict',path='/'})=>`${name}=${value}; HttpOnly; SameSite=${sameSite}; Path=${path}; Max-Age=${maxAge}${secureCookies?'; Secure':''}`;
+  // Sessions live in memory (one Cloud Run instance, see docs/deploy.md): a restart signs people out, which is the safe direction.
+  function startSession(account) {
+    for(const [k,s] of sessions) if(s.expires<Date.now()) sessions.delete(k);
+    if(sessions.size>=1000) fail('Too many active sessions.',503);
+    const session=randomBytes(32).toString('hex'); sessions.set(session,{account,expires:Date.now()+8*3600000});
+    return cookie('ff_session',session,{maxAge:28800});
+  }
   function userOf(req) {
-    const token=(req.headers.cookie??'').split(';').map(v=>v.trim()).find(v=>v.startsWith('ff_session='))?.slice(11);
+    const token=cookieOf(req,'ff_session');
     const session=sessions.get(token);
     if(!session || session.expires<Date.now()) { if(token)sessions.delete(token); return null; }
     return session.account;
@@ -70,28 +79,40 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
       if(url.pathname==='/api/session' && req.method==='GET') return send(200,{auth_mode:authMode,user:user?{role:user.role,name:user.name,incidents:user.incidents}:null});
       if(url.pathname==='/api/session' && req.method==='POST') {
         limit(req,'login',rate.login);
-        let account;
-        if(authMode==='demo') {
-          // Demo roles: no key. Anyone who can reach the server can act as an analyst or responder, so this mode is for
-          // local development and supervised demos only. Real authentication replaces this block.
-          const input=object(await body(req),['role'],['role']);
-          if(!['analyst','responder'].includes(input.role)) fail('Choose analyst or responder.');
-          account={role:input.role,name:input.role==='analyst'?'Demo analyst':'Demo responder',actor_key:`workspace-${input.role}`,incidents:['*']};
-        } else {
-          const input=object(await body(req),['token'],['token']);
-          const token=str(input.token,'Access key',200);
-          account=accounts.find(a=>secureEqual(a.token,token));
-          if(!account) fail('Access key not recognized.',401);
-        }
-        for(const [k,s] of sessions) if(s.expires<Date.now()) sessions.delete(k);
-        if(sessions.size>=1000) fail('Too many active sessions.',503);
-        const session=randomBytes(32).toString('hex'); sessions.set(session,{account,expires:Date.now()+8*3600000});
-        res.setHeader('Set-Cookie',`ff_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${secureCookies?'; Secure':''}`);
+        if(authMode!=='demo') fail(authMode==='google'?'Sign in with Google.':'Staff sign-in is not set up on this site.',400);
+        // Demo roles: no key. Anyone who can reach the server can act as an analyst or responder, so this mode is for
+        // local development and supervised demos only. Google sign-in is the real thing.
+        const input=object(await body(req),['role'],['role']);
+        if(!['analyst','responder'].includes(input.role)) fail('Choose analyst or responder.');
+        const account={role:input.role,name:input.role==='analyst'?'Demo analyst':'Demo responder',actor_key:`workspace-${input.role}`,incidents:['*']};
+        res.setHeader('Set-Cookie',startSession(account));
         return send(200,{user:{role:account.role,name:account.name,incidents:account.incidents}});
+      }
+      // ---- Google sign-in (see auth.js). Both steps are plain navigations, so they answer with redirects, never JSON. ----
+      if(url.pathname==='/api/auth/google/start' && req.method==='GET') {
+        limit(req,'login',rate.login);
+        if(authMode!=='google') { res.writeHead(302,{Location:'/?sign_in=off'}); return res.end(); }
+        const attempt=google.begin(`${baseOrigin}/api/auth/google/callback`);
+        // Lax, not Strict: Google sends the browser back with a cross-site navigation, and the cookie has to come along.
+        res.writeHead(302,{Location:attempt.url,'Set-Cookie':cookie('ff_oauth',attempt.state,{maxAge:attempt.maxAge,sameSite:'Lax',path:'/api/auth/google'})});
+        return res.end();
+      }
+      if(url.pathname==='/api/auth/google/callback' && req.method==='GET') {
+        limit(req,'login',rate.login);
+        const done=(reason,extra={})=>{res.writeHead(302,{Location:reason?`/?sign_in=${reason}`:'/','Set-Cookie':[cookie('ff_oauth','',{maxAge:0,sameSite:'Lax',path:'/api/auth/google'}),...(extra.session?[extra.session]:[])]});return res.end();};
+        if(authMode!=='google') return done('off');
+        if(url.searchParams.get('error')) return done('cancelled');
+        try {
+          const account=await google.finish({code:url.searchParams.get('code'),state:url.searchParams.get('state')??'',cookieState:cookieOf(req,'ff_oauth'),redirectUri:`${baseOrigin}/api/auth/google/callback`});
+          return done(null,{session:startSession(account)});
+        } catch(error) {
+          if(error instanceof SignInError) return done(error.code);
+          throw error;
+        }
       }
       if(url.pathname==='/api/logout' && req.method==='POST') {
         const token=(req.headers.cookie??'').split(';').map(v=>v.trim()).find(v=>v.startsWith('ff_session='))?.slice(11);
-        sessions.delete(token);res.setHeader('Set-Cookie','ff_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});
+        sessions.delete(token);res.setHeader('Set-Cookie',cookie('ff_session','',{maxAge:0}));return send(200,{ok:true});
       }
       if(url.pathname==='/api/bootstrap' && req.method==='GET') return send(200,{...await workspace.bootstrap(user),auth_mode:authMode,...(features?{features:features.features()}:{})});
 
@@ -188,12 +209,8 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
 
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const cfg=loadConfig(),db=database(),port=cfg.port;
-  const authMode=process.env.AUTH_MODE==='demo'?'demo':'keys';
-  if(authMode==='demo') console.warn('AUTH_MODE=demo: anyone who can reach this server can act as an analyst or responder. Use it for local development and supervised demos only.');
-  const accounts=JSON.parse(process.env.APP_ACCOUNTS??'[]');
-  for(const a of accounts) {
-    if(!['analyst','responder'].includes(a.role) || !Array.isArray(a.incidents) || !a.actor_key || typeof a.token!=='string' || a.token.length<24) throw new Error('Invalid APP_ACCOUNTS configuration.');
-  }
+  const auth=authFromEnv(process.env);
+  for(const note of auth.notes) console.warn(note);
   // Usage is logged by counts and model names only; prompts and answers are never stored.
   const onUsage=u=>db.transaction('public',c=>c.query(`INSERT INTO workspace.ai_usage(feature,provider,model,outcome,latency_ms,input_tokens,output_tokens)
     VALUES($1,$2,$3,$4,$5,$6,$7)`,[u.feature,u.provider,u.model,u.outcome,u.latency_ms,u.input_tokens,u.output_tokens])).catch(()=>{});
@@ -201,7 +218,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone,ai});
   const features=new PublicFeatures({workspace,db,cfg,ai});
   const insight=new Insight({workspace,db,cfg});
-  const server=createApp({workspace,features,insight,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy,authMode});
+  const server=createApp({workspace,features,insight,ai,cfg,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy,authMode:auth.mode,google:auth.google});
   const host=cfg.host;
   server.listen(port,host,()=>console.log(`FeelFree workspace: http://${host}:${port}  (AI: ${cfg.ai.provider}, voice: ${cfg.live.enabled?'on':'off'}, routes: ${cfg.routes.provider})`));
   const shutdown=()=>server.close(()=>db.close().then(()=>process.exit(0)));

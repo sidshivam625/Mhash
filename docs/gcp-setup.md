@@ -176,11 +176,11 @@ Store the secrets, then deploy from source (uses the repo `Dockerfile`):
 
 ```bash
 printf '%s' 'postgresql://svc_read:...@/fftrust?host=/cloudsql/PROJECT_ID:REGION:feelfree-db' | gcloud secrets create app-read-url --data-file=-
-# repeat for app-ingest-url and app-review-url, and app-accounts (the APP_ACCOUNTS JSON for analysts/responders)
+# repeat for app-ingest-url and app-review-url. Staff sign-in (Google) is configured separately: docs/google-sign-in.md
 
 gcloud run deploy feelfree --source . --service-account=feelfree-app@PROJECT_ID.iam.gserviceaccount.com \
   --add-cloudsql-instances=PROJECT_ID:REGION:feelfree-db \
-  --set-secrets=APP_READ_DATABASE_URL=app-read-url:latest,APP_INGEST_DATABASE_URL=app-ingest-url:latest,APP_REVIEW_DATABASE_URL=app-review-url:latest,APP_ACCOUNTS=app-accounts:latest \
+  --set-secrets=APP_READ_DATABASE_URL=app-read-url:latest,APP_INGEST_DATABASE_URL=app-ingest-url:latest,APP_REVIEW_DATABASE_URL=app-review-url:latest \
   --set-env-vars=AI_PROVIDER=vertex,GOOGLE_CLOUD_PROJECT=PROJECT_ID,GOOGLE_CLOUD_LOCATION=us-central1,APP_SECURE_COOKIES=true,DEFAULT_TIME_ZONE=Asia/Kolkata \
   --min-instances=1 --max-instances=1 --allow-unauthenticated
 ```

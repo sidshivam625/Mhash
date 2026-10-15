@@ -272,6 +272,9 @@ export interface AskResult extends Translatable {
   calls: string[];
   language: LanguageCode;
   time_zone: string;
+  /** The rules could not place the question: the answer says so and `suggestions` are things that can be asked. */
+  unsupported?: boolean;
+  suggestions?: string[];
 }
 
 /** Control frames the voice bridge sends as JSON text (app/features/live.js). */

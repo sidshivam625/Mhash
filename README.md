@@ -112,7 +112,7 @@ npm run web:build
 npm start
 ```
 
-Open **http://127.0.0.1:3000** for development or a local judging run. `setup:local` provisions separate database service logins and writes generated analyst/responder access keys to the ignored `.env.app.local` file. It refuses to overwrite that file. Public browsing and public observations need no sign-in. For staff screens, select **Staff sign-in** and enter the matching `APP_ACCOUNTS` token from your local `.env.app.local`. A fresh fixture install supplies a simulated road/shelter scenario and account actors. For the fuller evidence-search walkthrough, run `npm run evidence:demo` after setup.
+Open **http://127.0.0.1:3000** for development or a local judging run. `setup:local` provisions separate database service logins and writes them to the ignored `.env.app.local` file. It refuses to overwrite that file. Public browsing and public observations need no sign-in. For staff screens locally, add `AUTH_MODE=demo` to `.env` (role buttons, no sign-in, never on a public server) or set up Google sign-in ([docs/google-sign-in.md](docs/google-sign-in.md)). A fresh fixture install supplies a simulated road/shelter scenario and account actors. For the fuller evidence-search walkthrough, run `npm run evidence:demo` after setup.
 
 Later starts need `docker compose up -d db` and `npm start`. Rebuild frontend changes with `npm run web:build`. For hot reload, run the API with `APP_ORIGIN=http://localhost:5173` and `npm run web:dev` in another terminal; Vite proxies `/api` to port 3000. See [frontend setup](frontend/README.md).
 
@@ -145,7 +145,7 @@ The [judges’ presentation](docs/SIGNAL_judges_sdlc.pptx) summarizes this flow.
 
 ## Configuration and deployment
 
-**Access:** The local setup above is available now. A hosted deployment is planned; its public URL and judging access details will be added here once verified. Compose provides database, migration, fixture, and test services; Node runs the app locally. The [Dockerfile](Dockerfile) builds the web/API container, while Compose currently has no `app` service. A hosted deployment needs persistent writable `APP_DATA_DIR`, separate DB role URLs, staff account setup, HTTPS/secure cookies, and appropriate identity controls. The generated local access keys are intended for development and demo use. See [application guide](docs/application.md) and [cloud setup](docs/gcp-setup.md).
+**Access:** The local setup above is available now. A hosted deployment is planned; its public URL and judging access details will be added here once verified. Compose provides database, migration, fixture, and test services; Node runs the app locally. The [Dockerfile](Dockerfile) builds the web/API container, while Compose currently has no `app` service. A hosted deployment needs persistent writable `APP_DATA_DIR`, separate DB role URLs, Google sign-in with a staff list ([docs/google-sign-in.md](docs/google-sign-in.md)), and HTTPS/secure cookies. See [application guide](docs/application.md) and [cloud setup](docs/gcp-setup.md).
 
 The committed [.env.example](.env.example) is the full configuration reference:
 
@@ -154,7 +154,9 @@ The committed [.env.example](.env.example) is the full configuration reference:
 | `FT_DB_PASSWORD`, `FT_DB_PORT`, `FT_DB_NAME`, `FT_DB_OWNER` | Local PostGIS credentials; port 55432 by default. Set a unique password. |
 | `PORT`, `HOST`, `APP_ORIGIN`, `PUBLIC_BASE_URL` | HTTP bind, Vite origin, and share-link base; local app uses `127.0.0.1:3000`. |
 | `APP_READ_DATABASE_URL`, `APP_INGEST_DATABASE_URL`, `APP_REVIEW_DATABASE_URL` | Separate service roles generated in `.env.app.local` by `setup:local`. |
-| `APP_ACCOUNTS`, `APP_DATA_DIR` | Local staff keys and raw-file storage; generated locally. |
+| `APP_DATA_DIR` | Raw-file storage; generated locally. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_USERS`, `AUTH_DEFAULT_ROLE`, `AUTH_ALLOWED_DOMAINS` | Google staff sign-in and who gets which role ([docs/google-sign-in.md](docs/google-sign-in.md)). |
+| `AUTH_MODE=demo` | Local development only: role buttons, no sign-in. Refused on an HTTPS deployment unless `ALLOW_DEMO_ON_PUBLIC=true`. |
 | `AI_PROVIDER`, `AI_SEND_USER_CONTENT` | Defaults `local` and `false`: no external AI or user-content transmission. |
 | `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GEMINI_API_KEY` | Only for selected external AI provider. |
 | `LIVE_ENABLED`, `ROUTES_PROVIDER`, `GOOGLE_MAPS_API_KEY` | Optional voice and Google Routes; voice off and local plans by default. |

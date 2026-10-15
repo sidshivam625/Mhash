@@ -11,6 +11,7 @@ import { distanceText, nearest, zonesContaining, type LngLat } from '@/lib/geo';
 import { followablePlaces } from '@/lib/placeChoices';
 import { plusCode } from '@/lib/plusCode';
 import { useReport } from '@/state/ReportContext';
+import { useLanguage } from '@/state/LanguageContext';
 
 type Fix = { point: LngLat; accuracy: number } | 'locating' | { error: string } | null;
 
@@ -26,6 +27,7 @@ function locate(): Promise<{ point: LngLat; accuracy: number }> {
 }
 
 export function LocationPanel({ view, onPin }: { view: PublicView; onPin: (entityKey: string) => void }) {
+  const { t } = useLanguage();
   const { openReport } = useReport();
   const [fix, setFix] = useState<Fix>(null);
 
@@ -35,11 +37,11 @@ export function LocationPanel({ view, onPin }: { view: PublicView; onPin: (entit
   }
 
   return (
-    <Panel eyebrow="WHERE AM I" title="Use my location">
+    <Panel eyebrow={t('WHERE AM I')} title={t('Use my location')}>
       <div className="stack">
-        <p className="hint">Your position is used on this device to find your zone and the nearest tracked places. It is sent nowhere unless you add its Plus Code to a report.</p>
-        <div><Button onClick={find} disabled={fix === 'locating'}><LocateFixed size={14} aria-hidden /> Find my place</Button></div>
-        {fix === 'locating' && <LoadingBlock label="Finding you…" />}
+        <p className="hint">{t('Your position is used on this device to find your zone and the nearest tracked places. It is sent nowhere unless you add its Plus Code to a report.')}</p>
+        <div><Button onClick={find} disabled={fix === 'locating'}><LocateFixed size={14} aria-hidden /> {t('Find my place')}</Button></div>
+        {fix === 'locating' && <LoadingBlock label={t('Finding you…')} />}
         {fix && typeof fix === 'object' && 'error' in fix && <Notice tone="error">{fix.error}</Notice>}
         {fix && typeof fix === 'object' && 'point' in fix && <Result fix={fix} view={view} onPin={onPin} onReport={openReport} />}
       </div>
@@ -53,23 +55,24 @@ function Result({ fix, view, onPin, onReport }: {
   onPin: (entityKey: string) => void;
   onReport: (prefill: { entity_key: string; note: string }) => void;
 }) {
+  const { t } = useLanguage();
   const code = plusCode(fix.point[1], fix.point[0]);
   const followable = followablePlaces(view.places);
   const zones = zonesContaining(fix.point, followable.filter(place => place.entity_type === 'evacuation_zone'));
   const near = nearest(fix.point, followable, { max: 4 });
   return (
     <div className="stack">
-      <p><strong>Plus Code:</strong> <span className="mono">{code}</span> <span className="hint">(accurate to about {Math.max(5, Math.round(fix.accuracy))} m)</span></p>
-      <p>{zones.length ? `You are inside: ${zones.map(z => z.name).join(', ')}.` : 'You are not inside any zone we track.'}</p>
+      <p><strong>{t('Plus Code:')}</strong> <span className="mono">{code}</span> <span className="hint">(accurate to about {Math.max(5, Math.round(fix.accuracy))} m)</span></p>
+      <p>{zones.length ? t('You are inside: {zones}.', { zones: zones.map(z => z.name).join(', ') }) : t('You are not inside any zone we track.')}</p>
       <ul className="plain-list">
         {near.map(place => (
           <li key={place.entity_key} className="row">
             <span className="grow">{place.name} · {distanceText(place.distance_m)}</span>
-            <Button small variant="quiet" onClick={() => onPin(place.entity_key)}>Pin</Button>
+            <Button small variant="quiet" onClick={() => onPin(place.entity_key)}>{t('Pin')}</Button>
             <Button small variant="quiet" onClick={() => onReport({
               entity_key: place.entity_key,
               note: `Reported from Plus Code ${code}, about ${distanceText(place.distance_m)} from ${place.name}. Location shared by the reporter.`
-            })}>Report here</Button>
+            })}>{t('Report here')}</Button>
           </li>
         ))}
       </ul>

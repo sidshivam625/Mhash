@@ -27,9 +27,9 @@ npm.cmd run web:build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:3000. Public browsing and public observations do not require sign-in. The two
-local account access keys are in the ignored `.env.app.local` file under `APP_ACCOUNTS`; enter the
-appropriate token through **Staff sign-in** (top right). Do not commit, log, screenshot or share those keys.
+Open http://127.0.0.1:3000. Public browsing and public observations do not require sign-in. Staff screens need either
+Google sign-in ([google-sign-in.md](google-sign-in.md)) or, for local development only, `AUTH_MODE=demo` in `.env`, which shows
+"Demo roles" buttons instead of a sign-in (anyone who can reach the server can then act as staff, so never use it on a public site).
 The setup command refuses to overwrite an existing credential file or rotate existing service logins.
 Subsequent starts only need `npm.cmd start` (and a running database). The screens are the React app in
 `frontend/` (see `frontend/README.md`); the Node server serves its build from `frontend/dist`. For development with hot
@@ -87,14 +87,15 @@ the fictional incident only; other incidents cannot accept writes until explicit
 ## API
 
 All writes require same-origin JSON requests. Sessions use HttpOnly, SameSite=Strict cookies and expire
-after eight hours. The prototype uses provisioned access keys and in-memory sessions, with bounded
-per-address login/write rates. It binds to 127.0.0.1; deployment needs an organization identity provider,
-TLS/secure cookies, a reviewed reverse-proxy configuration and stronger operational controls.
+after eight hours. Staff sign in with a Google account (OpenID Connect, done on the server; see [google-sign-in.md](google-sign-in.md)) and the
+server decides the role from the verified e-mail address. Sessions are in memory, with bounded per-address login/write rates.
+It binds to 127.0.0.1; deployment needs TLS/secure cookies, a reviewed reverse-proxy configuration and stronger operational controls.
 
 | Method | Path | Permission |
 |---|---|---|
 | GET | `/api/bootstrap` | Public incidents plus explicitly permitted restricted incidents |
-| POST | `/api/session` | Valid provisioned access key; role derived on server |
+| GET | `/api/auth/google/start`, `/api/auth/google/callback` | Google sign-in; the role comes from the server's staff list, never from the request |
+| POST | `/api/session` | Demo roles only (`AUTH_MODE=demo`, local development); refused otherwise |
 | POST | `/api/logout` | Same-origin caller |
 | GET | `/api/incidents/:key/overview` | Public or explicitly scoped incident read at server time |
 | GET | `/api/incidents/:key/overview?as_of=ISO` | Assigned analyst historical read only |

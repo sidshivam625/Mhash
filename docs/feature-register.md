@@ -14,7 +14,7 @@ Last updated 14 Oct 2026.
 | Assessment | Read-time workspace freshness from the canonical SQL function; limited categorical disagreement/state-change comparison. No model engine or complete lifecycle processor. |
 | Prediction | Target and feature *definitions* for DART 21418 only. No data loaded, no model run, no forecast value exists. |
 | Interface | `app/public`: community briefing, asset search, evidence drawer/timeline/replay, analyst import/review/source screens, responder field drafts and assigned-check reads. See [application.md](application.md). |
-| Security | Local access-key sessions, role/incident checks, separate DB service logins, strict write schemas, same-origin writes, bounded inputs and text-only rendering. Prototype identity, not production SSO. |
+| Security | Google sign-in (server-side OIDC) with a staff list, role/incident checks, separate DB service logins, strict write schemas, same-origin writes, bounded inputs and text-only rendering. Roles share registered actors for now. |
 | Verification | Only `docker compose run --rm test` (below). No linters, scanners, dependency or secret checks have been run. |
 | Data readiness | DART 21418: registered `listed_only` with a **team-reported** SHA-256 (`137061…9333`); not downloaded. USFS shapes, Eaton damage inspections, earthquake catalogue and the team's DART inventory were described by the team but are not in the repository. |
 

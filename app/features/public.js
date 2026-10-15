@@ -313,6 +313,26 @@ export class PublicFeatures {
         const list = e ? s.silent.filter(x => x.entity_key === e.entity_key) : s.silent;
         return lines(list.length ? list.map(x => x.text) : [e ? `${e.name}: nothing unusual about its silence.` : 'No place is unusually silent right now.']);
       }
+      case 'list_places': {
+        const kinds = { shelter: i => i.entity_type === 'shelter', road: i => i.entity_type === 'road', zone: i => i.entity_type === 'evacuation_zone',
+                        river: i => i.entity_type === 'station' || ['gauge_height', 'river_trend'].includes(i.variable_key) };
+        const kind = kinds[args.kind];
+        if (!kind) return { found: false, lines: ['Ask about shelters, roads, rivers or evacuation zones.'] };
+        const items = cur.items.filter(kind);
+        const noun = { shelter: 'shelters', road: 'roads', river: 'river gauges', zone: 'evacuation zones' }[args.kind];
+        return lines(items.length ? items.map(i => itemLine(i, cur.tz, cur.nowMs)) : [`We track no ${noun} for this incident.`]);
+      }
+      case 'compare_reports': {
+        const e = args.place ? find(args.place) : null;
+        if (args.place && !e) return { found: false, lines: [`No place we track matches "${String(args.place).slice(0, 60)}".`] };
+        const items = cur.items.filter(i => i.conflict && (!e || i.entity_key === e.entity_key));
+        if (!items.length) return { found: true, lines: [`${e ? `${e.name}: we` : 'We'} hold no reports that disagree right now. That says nothing about whether the reports we hold are right.`] };
+        return lines(items.map(i => {
+          const said = i.conflict.values.map(v => `${v.value} (${v.source ?? 'a source'}, ${v.observed_end ? fmtWhen(Date.parse(v.observed_end), cur.tz, cur.nowMs) : 'time unknown'}${v.review_state && v.review_state !== 'accepted' ? ', not yet reviewed' : ''})`).join(' versus ');
+          const why = i.conflict.kind === 'possible_state_change' ? 'The values differ, but they may simply be from different moments.' : 'Reports covering the same period disagree.';
+          return `${i.name}: ${i.variable_name} is reported differently: ${said}. ${why}`;
+        }));
+      }
       case 'route_status': {
         const a = find(args.from_place), b = find(args.to_place);
         if (!a || !b) return { found: false, lines: ['Name both a starting place and a shelter that we track.'] };

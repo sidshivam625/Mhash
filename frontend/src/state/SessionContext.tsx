@@ -17,7 +17,6 @@ interface SessionValue {
   authMode: AuthMode;
   /** Demo mode only: act as this role, or as the public (null). */
   switchRole: (role: ViewerRole) => Promise<void>;
-  login: (accessKey: string) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => void;
 }
@@ -28,7 +27,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const boot = useAsync(signal => workspaceApi.bootstrap(signal), []);
   const { reload } = boot;
 
-  const login = useCallback(async (accessKey: string) => { await workspaceApi.login(accessKey); reload(); }, [reload]);
   const logout = useCallback(async () => { await workspaceApi.logout(); reload(); }, [reload]);
   const switchRole = useCallback(async (role: ViewerRole) => {
     if (role === 'public') await workspaceApi.logout(); else await workspaceApi.demoLogin(role);
@@ -36,8 +34,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const value = useMemo<SessionValue | null>(() => boot.data && ({
-    bootstrap: boot.data, user: boot.data.user, role: boot.data.user?.role ?? 'public', authMode: boot.data.auth_mode, switchRole, login, logout, reload
-  }), [boot.data, login, logout, switchRole, reload]);
+    bootstrap: boot.data, user: boot.data.user, role: boot.data.user?.role ?? 'public', authMode: boot.data.auth_mode, switchRole, logout, reload
+  }), [boot.data, logout, switchRole, reload]);
 
   if (!value) {
     return boot.error

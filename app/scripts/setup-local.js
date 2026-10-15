@@ -21,20 +21,10 @@ try {
     await owner.query(`CREATE ROLE ${user} LOGIN PASSWORD '${password}' IN ROLE ${group}`);
     values[`APP_${kind}_DATABASE_URL`]=`postgresql://${user}:${password}@${host}:${port}/${name}`;
   }
-  const incidents=(await owner.query(`SELECT DISTINCT i.incident_key FROM core.incidents i
-    JOIN workspace.incident_channels w USING(incident_id) WHERE i.visibility='public' AND i.data_mode<>'archive'
-    ORDER BY i.incident_key`)).rows.map(i=>i.incident_key);
-  const accounts=[];
-  for(const [role,actorRole]of [['analyst','reviewer'],['responder','responder']]) {
-    const actor=(await owner.query(`SELECT actor_key,display_name FROM ops.actors
-      WHERE role_key=$1 AND active AND kind='human' ORDER BY actor_id LIMIT 1`,[actorRole])).rows[0];
-    if(!actor)throw new Error(`Register a human ${actorRole} actor in the database before local provisioning.`);
-    accounts.push({role,name:actor.display_name??actor.actor_key,actor_key:actor.actor_key,incidents,token:randomBytes(24).toString('hex')});
-  }
-  values.APP_ACCOUNTS=JSON.stringify(accounts);
   values.APP_DATA_DIR='.data';
   await writeFile('.env.app.local',Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n')+'\n',{flag:'wx',mode:0o600});
   await owner.query('COMMIT');
-  console.log('Local service credentials saved to ignored .env.app.local. Use the account token values there to sign in.');
+  console.log('Local service credentials saved to ignored .env.app.local.');
+  console.log('For the staff screens locally, add AUTH_MODE=demo to .env (role buttons, no sign-in, never on a public server), or set up Google sign-in: docs/google-sign-in.md.');
 } catch(error) { await owner.query('ROLLBACK');throw error; }
 finally { await owner.end(); }

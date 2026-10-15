@@ -2,6 +2,7 @@
 import { CheckCircle2, Clock, Eye, HelpCircle, ShieldX, TriangleAlert, FileQuestion } from 'lucide-react';
 import type { ItemState } from '@/api/types/public';
 import { Badge, type Tone } from './ui/Badge';
+import { useLanguage } from '@/state/LanguageContext';
 
 const STATE: Record<ItemState, { label: string; tone: Tone; Icon: typeof Clock }> = {
   fresh: { label: 'Recent', tone: 'ok', Icon: CheckCircle2 },
@@ -13,8 +14,9 @@ const STATE: Record<ItemState, { label: string; tone: Tone; Icon: typeof Clock }
 };
 
 export function StateBadge({ state, small }: { state: ItemState; small?: boolean }) {
+  const { t } = useLanguage();
   const { label, tone, Icon } = STATE[state];
-  return <Badge tone={tone} small={small} icon={<Icon size={small ? 11 : 13} aria-hidden />}>{label}</Badge>;
+  return <Badge tone={tone} small={small} icon={<Icon size={small ? 11 : 13} aria-hidden />}>{t(label as Parameters<typeof t>[0])}</Badge>;
 }
 
 const REVIEW: Record<string, { label: string; tone: Tone; Icon: typeof Clock }> = {
@@ -25,12 +27,14 @@ const REVIEW: Record<string, { label: string; tone: Tone; Icon: typeof Clock }> 
 };
 
 export function ReviewBadge({ state, small }: { state: string; small?: boolean }) {
+  const { t } = useLanguage();
   const { label, tone, Icon } = REVIEW[state] ?? { label: state.replaceAll('_', ' '), tone: 'neutral' as Tone, Icon: HelpCircle };
-  return <Badge tone={tone} small={small} icon={<Icon size={small ? 11 : 13} aria-hidden />}>{label}</Badge>;
+  return <Badge tone={tone} small={small} icon={<Icon size={small ? 11 : 13} aria-hidden />}>{state in REVIEW ? t(label as Parameters<typeof t>[0]) : label}</Badge>;
 }
 
 export function DisagreementBadge({ kind }: { kind: 'disagreement' | 'possible_state_change' }) {
+  const { t } = useLanguage();
   return kind === 'disagreement'
-    ? <Badge tone="bad" small icon={<TriangleAlert size={11} aria-hidden />}>Sources disagree</Badge>
-    : <Badge tone="delayed" small icon={<Clock size={11} aria-hidden />}>Possible change over time</Badge>;
+    ? <Badge tone="bad" small icon={<TriangleAlert size={11} aria-hidden />}>{t('Sources disagree')}</Badge>
+    : <Badge tone="delayed" small icon={<Clock size={11} aria-hidden />}>{t('Possible change over time')}</Badge>;
 }

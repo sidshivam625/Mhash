@@ -40,10 +40,12 @@ FROM (VALUES
 JOIN core.organizations o ON o.org_key = v.org
 ON CONFLICT (dataset_key) DO NOTHING;
 
+-- The places are fictional, but they sit on real ground (the Brahmaputra valley near Guwahati) so the satellite map has imagery to show.
+-- (They used to sit at 0.1 N 0.1 E, which is open ocean: the map there says "Map data not yet available". 12_demo_scenario_on_land.sql moves databases seeded earlier.)
 INSERT INTO core.entities(entity_key, entity_type, name, data_mode, geom, geometry_basis) VALUES
-  ('road-r12',          'road',                 'Road R12 (fictional)',     'synthetic', ST_SetSRID(ST_MakeLine(ST_MakePoint(0.100,0.100), ST_MakePoint(0.110,0.105)), 4326), 'prepared_demo_asset'),
-  ('shelter-a',         'shelter',              'Shelter A (fictional)',    'synthetic', ST_SetSRID(ST_MakePoint(0.112,0.107), 4326), 'prepared_demo_asset'),
-  ('river-gauge-1',     'station',              'River gauge 1 (fictional)','synthetic', ST_SetSRID(ST_MakePoint(0.105,0.098), 4326), 'prepared_demo_asset'),
+  ('road-r12',          'road',                 'Road R12 (fictional)',     'synthetic', ST_SetSRID(ST_MakeLine(ST_MakePoint(91.700,26.200), ST_MakePoint(91.710,26.205)), 4326), 'prepared_demo_asset'),
+  ('shelter-a',         'shelter',              'Shelter A (fictional)',    'synthetic', ST_SetSRID(ST_MakePoint(91.712,26.207), 4326), 'prepared_demo_asset'),
+  ('river-gauge-1',     'station',              'River gauge 1 (fictional)','synthetic', ST_SetSRID(ST_MakePoint(91.705,26.198), 4326), 'prepared_demo_asset'),
   ('access-shelter-a',  'decision_requirement', 'Access to Shelter A',      'synthetic', NULL, NULL)
 ON CONFLICT (entity_key) DO NOTHING;
 

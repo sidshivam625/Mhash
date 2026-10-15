@@ -3,6 +3,7 @@ import { HOME_PATH, ROLE_LABEL } from '@/app/navigation';
 import { useNavigate } from 'react-router-dom';
 import { useSession, type ViewerRole } from '@/state/SessionContext';
 import { useToast } from '@/state/ToastContext';
+import { useLanguage } from '@/state/LanguageContext';
 
 const OPTIONS: { role: ViewerRole; label: string; Icon: typeof Users }[] = [
   { role: 'public', label: 'Public', Icon: Users },
@@ -18,6 +19,7 @@ export function RoleSwitch() {
   const { role, switchRole } = useSession();
   const navigate = useNavigate();
   const toast = useToast();
+  const { t } = useLanguage();
 
   async function choose(next: ViewerRole) {
     if (next === role) return;
@@ -31,12 +33,12 @@ export function RoleSwitch() {
 
   return (
     <div className="role-switch">
-      <span className="role-switch__label" title="Roles are not authenticated in this mode">Demo roles</span>
-      <div className="segmented" role="group" aria-label="Act as">
+      <span className="role-switch__label" title={t('Roles are not authenticated in this mode')}>{t('Demo roles')}</span>
+      <div className="segmented" role="group" aria-label={t('Act as')}>
         {OPTIONS.map(({ role: option, label, Icon }) => (
           <button key={option} type="button" className={`segmented__option${role === option ? ' is-active' : ''}`}
             aria-pressed={role === option} onClick={() => choose(option)}>
-            <Icon size={13} aria-hidden /><span>{label}</span>
+            <Icon size={13} aria-hidden /><span>{t(label as Parameters<typeof t>[0])}</span>
           </button>
         ))}
       </div>

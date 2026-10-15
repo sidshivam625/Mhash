@@ -8,6 +8,7 @@ import { EvidenceDrawer } from '@/features/evidence/EvidenceDrawer';
 import { OverviewView } from '@/features/evidence/OverviewView';
 import { entityTypeLabel, worstStateByEntity } from '@/lib/evidence';
 import { useSession } from '@/state/SessionContext';
+import { useLanguage } from '@/state/LanguageContext';
 
 interface Place { key: string; name: string; type: string; cards: Card[] }
 
@@ -23,6 +24,7 @@ function groupByPlace(overview: Overview): Place[] {
 
 /** Place by place: every property tracked for it, under the place's least reassuring state. */
 export function AreasPage() {
+  const { t } = useLanguage();
   const { bootstrap } = useSession();
   const [open, setOpen] = useState<Card | null>(null);
   return (
@@ -31,7 +33,7 @@ export function AreasPage() {
         const worst = worstStateByEntity(overview.cards);
         return (
           <div className="stack stack--lg">
-            <PageHeader eyebrow="AREA STATUS" title="Place by place." subtitle="Each place shows the state of its least reassuring property first." />
+            <PageHeader eyebrow={t('AREA STATUS')} title={t('Place by place.')} subtitle={t('Each place shows the state of its least reassuring property first.')} />
             {groupByPlace(overview).map(place => {
               const state = worst[place.key];
               return (
