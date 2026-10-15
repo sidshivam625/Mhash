@@ -57,6 +57,10 @@ npm run ai:check -- --live  # also opens and closes a voice session
 
 `ai:check` prints the configuration (never keys), then reports each call as `ok` or `FAIL` with the reason.
 
+**Locations.** Text models were available on `GOOGLE_CLOUD_LOCATION=global` and the voice model on `us-central1` in the
+project this was tested with, so voice has its own `GOOGLE_CLOUD_LOCATION_LIVE`. `ai:check` tells you which one is wrong.
+`AI_THINKING_LEVEL=low` is about three times faster than `medium` for these short, fact-bound answers.
+
 ## 2. Choosing models (no code edits)
 
 Models are tiers plus optional per-task overrides, all in `.env`:

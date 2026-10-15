@@ -22,6 +22,8 @@ export function loadConfig(env = process.env) {
     provider,
     project: env.GOOGLE_CLOUD_PROJECT || '',
     location: env.GOOGLE_CLOUD_LOCATION || 'us-central1',
+    // Voice is offered in fewer places than text (text works on 'global'; voice did not), so it has its own setting.
+    liveLocation: env.GOOGLE_CLOUD_LOCATION_LIVE || env.GOOGLE_CLOUD_LOCATION || 'us-central1',
     apiKey: env.GEMINI_API_KEY || '',
     // Public text, voice and screenshots are only sent to a model when this is explicitly on.
     sendUserContent: bool(env.AI_SEND_USER_CONTENT, false),
@@ -42,7 +44,7 @@ export function loadConfig(env = process.env) {
     taskTier: { explain: 'main', brief: 'main', translate: 'fast', extract: 'fast', ask: 'main' },
     limits: {
       dailyCalls: num(env, 'AI_DAILY_CALL_LIMIT', 2000, 1, 1e7),
-      perIpPerMinute: num(env, 'AI_PER_IP_PER_MINUTE', 10, 1, 1000),
+      perIpPerMinute: num(env, 'AI_PER_IP_PER_MINUTE', 30, 1, 1000),
       timeoutMs: num(env, 'AI_TIMEOUT_MS', 20000, 1000, 120000),
       maxOutputTokens: num(env, 'AI_MAX_OUTPUT_TOKENS', 1200, 64, 65536),
       maxInputChars: num(env, 'AI_MAX_INPUT_CHARS', 4000, 100, 100000)
@@ -99,7 +101,7 @@ const present = v => (v ? '(set)' : '(not set)');
 export function describe(cfg) {
   return {
     ai: {
-      provider: cfg.ai.provider, location: cfg.ai.location, project: cfg.ai.project || '(not set)',
+      provider: cfg.ai.provider, location: cfg.ai.location, liveLocation: cfg.ai.liveLocation, project: cfg.ai.project || '(not set)',
       apiKey: present(cfg.ai.apiKey), sendUserContent: cfg.ai.sendUserContent, explainMode: cfg.ai.explainMode,
       models: Object.fromEntries(Object.entries(cfg.ai.models).filter(([, v]) => v))
     },

@@ -20,9 +20,9 @@ export async function withRetry(fn, { tries = 3, sleep = ms => new Promise(r => 
   throw new AiUnavailableError('provider');
 }
 
-function makeClient(cfg) {
+function makeClient(cfg, location = cfg.ai.location) {
   return cfg.ai.provider === 'vertex'
-    ? new GoogleGenAI({ vertexai: true, project: cfg.ai.project, location: cfg.ai.location })
+    ? new GoogleGenAI({ vertexai: true, project: cfg.ai.project, location })
     : new GoogleGenAI({ apiKey: cfg.ai.apiKey });
 }
 
@@ -44,7 +44,9 @@ export function normalizeLiveMessage(msg, emit) {
   if (msg.goAway) emit({ type: 'goAway' });
 }
 
-export function createGoogleProvider(cfg, { client = makeClient(cfg), sleep } = {}) {
+export function createGoogleProvider(cfg, { client = makeClient(cfg), liveClient, sleep } = {}) {
+  // Voice may live in a different location than text; reuse the text client when they are the same (or in tests).
+  let live = liveClient ?? (cfg.ai.liveLocation === cfg.ai.location ? client : null);
   const retry = fn => withRetry(fn, { sleep });
   const declarations = tools => [{ functionDeclarations: tools.map(t => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }];
 
@@ -103,7 +105,8 @@ export function createGoogleProvider(cfg, { client = makeClient(cfg), sleep } = 
           inputAudioTranscription: {}, outputAudioTranscription: {}
         };
         if (tools?.length) config.tools = declarations(tools);
-        const session = await retry(() => client.live.connect({
+        live ??= makeClient(cfg, cfg.ai.liveLocation);
+        const session = await retry(() => live.live.connect({
           model, config,
           callbacks: {
             onopen() {},

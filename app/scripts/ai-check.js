@@ -53,7 +53,8 @@ await step('translation (hi)', ai.modelFor('translate'), async () => {
 if (withLive) {
   await step('voice session', cfg.ai.models.live, async () => {
     if (!ai.live) throw new Error('This provider has no live support.');
-    const session = await ai.live.connect({ system: 'Reply briefly.', tools: [], onEvent: () => {} });
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out after 15 s. This model may not be offered in GOOGLE_CLOUD_LOCATION_LIVE.')), 15000));
+    const session = await Promise.race([ai.live.connect({ system: 'Reply briefly.', tools: [], onEvent: () => {} }), timeout]);
     session.close();
   });
 } else {
