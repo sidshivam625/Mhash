@@ -25,7 +25,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
         bottom: 'var(--space-6)',
         right: 'var(--space-6)',
         zIndex: 1000,
-        backgroundColor: 'var(--color-navy-950)',
+        backgroundColor: '#000000',
         color: '#ffffff',
         padding: 'var(--space-3) var(--space-4)',
         borderRadius: 'var(--radius-lg)',
@@ -34,7 +34,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
         alignItems: 'center',
         gap: 'var(--space-3)',
         maxWidth: '420px',
-        border: '1px solid var(--color-navy-700)',
+        border: '1px solid var(--color-border)',
         animation: 'slideUp 200ms ease-out'
       }}
       role="status"

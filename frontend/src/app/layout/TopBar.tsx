@@ -2,7 +2,7 @@ import React from 'react';
 import { useDemoRole } from '../access/DemoRoleContext';
 import { useIncident } from '../context/IncidentContext';
 import { useTheme } from '../context/ThemeContext';
-import { Shield, Activity, Sun, Moon, Laptop, CloudRain } from 'lucide-react';
+import { Activity, Sun, Moon, Laptop, CloudRain } from 'lucide-react';
 import { ROLE_CONFIGS } from '../../types/role';
 
 export const TopBar: React.FC = () => {
@@ -16,7 +16,7 @@ export const TopBar: React.FC = () => {
       className="app-topbar"
       style={{
         height: 'var(--header-height)',
-        backgroundColor: 'var(--color-bg-surface)',
+        backgroundColor: '#000000',
         color: 'var(--color-text-primary)',
         display: 'flex',
         alignItems: 'center',
@@ -32,35 +32,16 @@ export const TopBar: React.FC = () => {
       }}
     >
       {/* Brand & System Status */}
-      <div className="app-topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', minWidth: '220px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: 'var(--radius-sm)',
-              backgroundColor: 'var(--color-accent-primary)',
-              display: 'grid',
-              placeItems: 'center',
-              color: '#070d17',
-              boxShadow: 'var(--shadow-xs)'
-            }}
-            aria-hidden="true"
-          >
-            <Shield size={20} />
-          </div>
-          <div>
-            <div style={{ fontSize: 'var(--font-size-md)', fontWeight: '700', letterSpacing: '0.04em', color: 'var(--color-text-primary)' }}>
-              SIGNAL
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', letterSpacing: '0.04em' }}>
-              Disaster Information Trust System
-            </div>
-          </div>
-        </div>
+      <div className="app-topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', minWidth: '225px' }}>
+        <img
+          className="crisislens-brand-logo"
+          src="/crisislens-logo.svg"
+          alt="CrisisLens — Disaster Information Verification & Intelligence"
+        />
 
         {/* Live Operational Status Pill (Calm & restrained) */}
         <div
+          className="topbar-status-pill"
           style={{
             display: 'flex',
             alignItems: 'center',

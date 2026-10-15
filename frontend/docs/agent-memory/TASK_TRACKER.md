@@ -1,20 +1,10 @@
-# TASK_TRACKER — SIGNAL frontend
+# TASK_TRACKER.md — SIGNAL Frontend
 
-**Last updated:** 2026-10-15
+**Last Updated:** 2026-10-14  
+**Active Branch:** `priyali-clean`
 
-## Done
-Typed API client · contexts and hooks · shell, navigation, routing · UI primitives · For you (all panels) · situation,
-sources, areas, following · analysis, evidence, review, replay, sources, imports · field tasks, submit, submissions ·
-share-card landing page · 29 unit tests · docs.
+---
 
-<<<<<<< HEAD
-## Next
-1. Exercise voice and screenshot checking in a browser once a Google project is connected (`docs/gcp-setup.md`).
-2. Component tests for `ObservationForm` and `MyPlacesPanel`.
-3. Real map tiles behind the schematic map (keep the text alternative).
-4. Offline queue for responders beyond manual "save on device" (service worker).
-5. Backend: an endpoint to create field verification tasks, then restore the analyst "dispatch task" action.
-=======
 ## Task List
 
 | Task ID | Title | Priority | Status | Dependencies | Verification Criteria |
@@ -41,4 +31,3 @@ share-card landing page · 29 unit tests · docs.
 1. **TASK-012**: Connect live REST / WebSocket API endpoints to replace `src/services/` mock adapters once backend contracts are deployed.
 2. **TASK-013**: Integrate interactive Leaflet / Mapbox GIS tiles into `IllustrativeMapPanel` while preserving the accessible tabular alternative.
 3. **TASK-014**: Implement offline IndexedDB queue and background sync for First-Hand Responder field observations in low-connectivity areas.
->>>>>>> origin/priyali-clean

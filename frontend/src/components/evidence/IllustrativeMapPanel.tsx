@@ -34,7 +34,6 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
   const activeFeatures = features !== undefined ? features : mapConfig.features;
 
   const [mapMode, setMapMode] = useState<MapLayerMode>('terrain');
-  const [lastBaseMode, setLastBaseMode] = useState<'terrain' | 'satellite'>('terrain');
   const [activeFilter, setActiveFilter] = useState<MapFeatureFilter>('all');
   const [viewFormat, setViewFormat] = useState<'map' | 'list'>('map');
   const [rendererEngine, setRendererEngine] = useState<'maplibre' | 'simulated'>('maplibre');
@@ -172,10 +171,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
               }}
             >
               <button
-                onClick={() => {
-                  setLastBaseMode('terrain');
-                  setMapMode('terrain');
-                }}
+                onClick={() => setMapMode('terrain')}
                 style={{
                   padding: '3px 8px',
                   borderRadius: 'var(--radius-xs)',
@@ -190,10 +186,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                 Terrain
               </button>
               <button
-                onClick={() => {
-                  setLastBaseMode('satellite');
-                  setMapMode('satellite');
-                }}
+                onClick={() => setMapMode('satellite')}
                 style={{
                   padding: '3px 8px',
                   borderRadius: 'var(--radius-xs)',
@@ -206,30 +199,6 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                 }}
               >
                 Satellite
-              </button>
-              <button
-                onClick={() => {
-                  setMapMode((prev) => (prev === 'inundation' ? lastBaseMode : 'inundation'));
-                }}
-                title={mapMode === 'inundation' ? 'Click to toggle off overlay' : (activeIncidentId === 'florence_2018' ? 'Toggle Florence staleness sector polygons' : 'Toggle coastal water surge hazard overlay')}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: 'var(--radius-xs)',
-                  fontSize: '11px',
-                  fontWeight: mapMode === 'inundation' ? '600' : 'normal',
-                  backgroundColor: mapMode === 'inundation' ? 'rgba(239, 68, 68, 0.15)' : 'transparent',
-                  color: mapMode === 'inundation' ? '#ef4444' : 'var(--color-text-secondary)',
-                  border: mapMode === 'inundation' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid transparent',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                {mapMode === 'inundation' && (
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                )}
-                {activeIncidentId === 'florence_2018' ? 'Staleness Sectors' : 'Surge Zone'}
               </button>
             </div>
 
@@ -512,7 +481,6 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
             incidentId={activeIncidentId}
             center={mapConfig.center}
             initialZoom={mapConfig.zoom}
-            stalenessCells={mapConfig.stalenessCells}
             features={filteredFeatures}
             selectedFeatureId={selectedFeatureId}
             onSelectFeature={onSelectFeature}

@@ -28,7 +28,7 @@ export const EvidenceDetailDrawer: React.FC<EvidenceDetailDrawerProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 800,
-        backgroundColor: 'rgba(6, 21, 38, 0.4)',
+        backgroundColor: 'rgba(0, 0, 0, 0.4)',
         display: 'flex',
         justifyContent: 'flex-end',
         animation: 'fadeIn 150ms ease-out'

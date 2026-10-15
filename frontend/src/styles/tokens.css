@@ -18,7 +18,7 @@
   --space-12: 48px;
 
   /* Typography Scale */
-  --font-family-base: system-ui, 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --font-size-2xs: 0.625rem; /* 10px */
@@ -66,12 +66,12 @@
    Deep charcoal & navy tactical surfaces with restrained glowing cyan accents
    ========================================================================== */
 [data-theme="dark"] {
-  --color-bg-app: #070d17;
-  --color-bg-surface: #0d1726;
-  --color-bg-surface-elevated: #132238;
-  --color-bg-surface-subtle: #0f1c2e;
-  --color-bg-surface-muted: #172a44;
-  --color-bg-card-header: #101e33;
+  --color-bg-app: #000000;
+  --color-bg-surface: #000000;
+  --color-bg-surface-elevated: #000000;
+  --color-bg-surface-subtle: #000000;
+  --color-bg-surface-muted: #000000;
+  --color-bg-card-header: #000000;
 
   --color-border: #1e3352;
   --color-border-subtle: #15263d;
@@ -138,10 +138,10 @@
   --shadow-glow: 0 0 20px rgba(0, 229, 201, 0.15);
 
   /* Map Specific Tokens */
-  --map-bg: #09121f;
+  --map-bg: #000000;
   --map-grid-color: rgba(30, 51, 82, 0.4);
   --map-land-color: #112035;
-  --map-water-color: #0b1728;
+  --map-water-color: #000000;
   --map-road-color: #2a4365;
   --map-road-glow: #00e5c9;
 }
@@ -150,7 +150,7 @@
    LIGHT THEME (Default for General User Public Information)
    Crisp operational slate & paper surfaces, readable contrast, restrained accents
    ========================================================================== */
-:root:not([data-theme="dark"]) {
+[data-theme="light"] {
   --color-bg-app: #f1f5f9;
   --color-bg-surface: #ffffff;
   --color-bg-surface-elevated: #ffffff;

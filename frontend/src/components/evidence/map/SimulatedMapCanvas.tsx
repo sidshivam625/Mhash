@@ -65,45 +65,11 @@ export const SimulatedMapCanvas: React.FC<MapRendererProps> = ({
           height: '140%',
           backgroundColor: 'var(--map-water-color)',
           transform: 'rotate(7deg)',
-          borderLeft: mapMode === 'inundation' ? '2px solid #ef4444' : '2px solid #38bdf8',
+          borderLeft: '2px solid #38bdf8',
           borderRadius: '45% 0 0 50%',
           opacity: 0.95
         }}
       />
-
-      {/* Inundation Surge Overlay Polygon */}
-      {mapMode === 'inundation' && (
-        <div
-          style={{
-            position: 'absolute',
-            left: '24%',
-            top: '40%',
-            width: '45%',
-            height: '45%',
-            backgroundColor: 'rgba(239, 68, 68, 0.18)',
-            border: '2px dashed #f87171',
-            borderRadius: '60% 40% 70% 30% / 50% 60% 40% 50%',
-            pointerEvents: 'none'
-          }}
-        >
-          <span
-            style={{
-              position: 'absolute',
-              right: '12px',
-              top: '12px',
-              fontSize: '10px',
-              fontWeight: '600',
-              color: '#f87171',
-              backgroundColor: 'var(--color-bg-surface)',
-              padding: '2px 6px',
-              borderRadius: 'var(--radius-xs)',
-              border: '1px solid rgba(239, 68, 68, 0.4)'
-            }}
-          >
-            Estimated Surge Inundation Extent
-          </span>
-        </div>
-      )}
 
       {/* Land Mass Contour */}
       <div

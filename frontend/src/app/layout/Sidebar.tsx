@@ -17,7 +17,8 @@ import {
   PlusCircle,
   Clock,
   ShieldAlert,
-  ChevronRight
+  ChevronRight,
+  Globe2
 } from 'lucide-react';
 
 interface NavItem {
@@ -32,6 +33,7 @@ export const Sidebar: React.FC = () => {
 
   // Navigation configurations
   const publicNav: NavItem[] = [
+    { id: 'explore', label: 'Global Explore', icon: Globe2 },
     { id: 'overview', label: 'Situation Overview', icon: LayoutDashboard },
     { id: 'updates', label: 'Official Updates', icon: FileCheck2 },
     { id: 'areas', label: 'Area Status', icon: MapPin },
@@ -39,6 +41,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   const analystNav: NavItem[] = [
+    { id: 'explore', label: 'Global Explore', icon: Globe2 },
     { id: 'overview', label: 'Analysis Overview', icon: LayoutDashboard },
     { id: 'evidence', label: 'Evidence Explorer', icon: Layers },
     { id: 'tasks', label: 'Verification Queue', icon: ListTodo, badge: '08' },

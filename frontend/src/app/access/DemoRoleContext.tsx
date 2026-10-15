@@ -13,7 +13,8 @@ const DemoRoleContext = createContext<DemoRoleContextValue | undefined>(undefine
 
 export const DemoRoleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [role, setRoleState] = useState<UserRole>('public');
-  const [currentView, setCurrentView] = useState<string>('overview');
+  // Open the existing global incident globe as the application's landing view.
+  const [currentView, setCurrentView] = useState<string>('explore');
 
   const setRole = (newRole: UserRole) => {
     setRoleState(newRole);

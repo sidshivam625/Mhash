@@ -14,20 +14,20 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
     label: 'General User',
     badge: 'GU',
     description: 'Plain-language situation overview and verified official guidance. Public report submission is disabled.',
-    allowedViews: ['overview', 'updates', 'areas', 'following']
+    allowedViews: ['explore', 'overview', 'updates', 'areas', 'following']
   },
   analyst: {
     id: 'analyst',
     label: 'Analyst',
     badge: 'AN',
     description: 'Evidence verification, claims provenance, conflict analysis, and historical replay.',
-    allowedViews: ['overview', 'evidence', 'tasks', 'replay', 'sources']
+    allowedViews: ['explore', 'overview', 'evidence', 'tasks', 'replay', 'sources']
   },
   responder: {
     id: 'responder',
     label: 'First-Hand Responder',
     badge: 'FR',
     description: 'Complete analyst intelligence capabilities plus mobile field tasks, direct observations, and submission tracking.',
-    allowedViews: ['overview', 'evidence', 'tasks', 'replay', 'sources', 'field-tasks', 'submit', 'submissions']
+    allowedViews: ['explore', 'overview', 'evidence', 'tasks', 'replay', 'sources', 'field-tasks', 'submit', 'submissions']
   }
 };

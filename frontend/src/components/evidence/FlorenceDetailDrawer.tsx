@@ -266,7 +266,7 @@ export const FlorenceDetailDrawer: React.FC<FlorenceDetailDrawerProps> = ({
           <div
             style={{
               padding: 'var(--space-3)',
-              backgroundColor: '#0f172a',
+              backgroundColor: '#000000',
               color: '#38bdf8',
               borderRadius: 'var(--radius-md)',
               fontSize: '11px',

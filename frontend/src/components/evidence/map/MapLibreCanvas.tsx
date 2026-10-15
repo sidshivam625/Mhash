@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapRendererProps, MapFeature, MapLayerMode } from './MapTypes';
-import { getBasemapStyle, TOHOKU_INUNDATION_SURGE_POLYGON, TOHOKU_ROUTE_R12_CORRIDOR } from './basemapStyles';
-import { createFlorenceStalenessGeoJson, MOCK_FLORENCE_STALENESS_CELLS } from './incidentMapData';
+import { getBasemapStyle, TOHOKU_ROUTE_R12_CORRIDOR } from './basemapStyles';
 import { useTheme } from '../../../app/context/ThemeContext';
 import { AlertTriangle, Info, RefreshCw } from 'lucide-react';
 
@@ -13,7 +12,7 @@ import { AlertTriangle, Info, RefreshCw } from 'lucide-react';
  * Dedicated interactive GIS map renderer powered by MapLibre GL JS.
  * Conforms to the standard MapRendererProps interface so it can be swapped or tested modularly.
  * Fully incident-aware: automatically adapts geographic center, zoom, bounds, markers,
- * and vector layers (Tōhoku Inundation vs Hurricane Florence Staleness).
+ * and vector layers.
  */
 export const MapLibreCanvas: React.FC<MapRendererProps> = ({
   features,
@@ -65,7 +64,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
   };
 
   // Helper to ensure GeoJSON hazard and corridor layers exist and match active mode and incident
-  const ensureCustomLayers = useCallback((map: maplibregl.Map, currentMode: MapLayerMode) => {
+  const ensureCustomLayers = useCallback((map: maplibregl.Map, _currentMode?: MapLayerMode) => {
     try {
       if (!map.isStyleLoaded()) return;
 
@@ -77,92 +76,22 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
         if (map.getLayer('route-line')) map.removeLayer('route-line');
         if (map.getSource('route-source')) map.removeSource('route-source');
 
-        // 2. Add Florence Staleness Sector Polygon Layers
-        const geojsonData = createFlorenceStalenessGeoJson(stalenessCells || MOCK_FLORENCE_STALENESS_CELLS);
-        const existingSource = map.getSource('florence-staleness-source') as maplibregl.GeoJSONSource | undefined;
-        if (existingSource) {
-          existingSource.setData(geojsonData);
-        } else {
-          map.addSource('florence-staleness-source', {
-            type: 'geojson',
-            data: geojsonData
-          });
-        }
-
-        const isSurgeActive = currentMode === 'inundation';
-
-        if (!map.getLayer('florence-staleness-fills')) {
-          map.addLayer({
-            id: 'florence-staleness-fills',
-            type: 'fill',
-            source: 'florence-staleness-source',
-            paint: {
-              'fill-color': ['get', 'fillColor'],
-              'fill-opacity': isSurgeActive ? 0.55 : 0.32
-            }
-          });
-        } else {
-          map.setPaintProperty('florence-staleness-fills', 'fill-color', ['get', 'fillColor']);
-          map.setPaintProperty('florence-staleness-fills', 'fill-opacity', isSurgeActive ? 0.55 : 0.32);
-        }
-
-        if (!map.getLayer('florence-staleness-lines')) {
-          map.addLayer({
-            id: 'florence-staleness-lines',
-            type: 'line',
-            source: 'florence-staleness-source',
-            paint: {
-              'line-color': ['get', 'borderColor'],
-              'line-width': ['get', 'borderWidth'],
-              'line-dasharray': [3, 2]
-            }
-          });
-        }
+        // 2. Clean up Florence staleness layers if present
+        if (map.getLayer('florence-staleness-fills')) map.removeLayer('florence-staleness-fills');
+        if (map.getLayer('florence-staleness-lines')) map.removeLayer('florence-staleness-lines');
+        if (map.getSource('florence-staleness-source')) map.removeSource('florence-staleness-source');
       } else {
         // 1. Clean up Florence layers if present
         if (map.getLayer('florence-staleness-fills')) map.removeLayer('florence-staleness-fills');
         if (map.getLayer('florence-staleness-lines')) map.removeLayer('florence-staleness-lines');
         if (map.getSource('florence-staleness-source')) map.removeSource('florence-staleness-source');
 
-        // 2. Add Tohoku Inundation Surge Polygon & Route R-12
-        if (!map.getSource('inundation-source')) {
-          map.addSource('inundation-source', {
-            type: 'geojson',
-            data: TOHOKU_INUNDATION_SURGE_POLYGON
-          });
-        }
+        // 2. Clean up Inundation layers if present
+        if (map.getLayer('inundation-fill')) map.removeLayer('inundation-fill');
+        if (map.getLayer('inundation-outline')) map.removeLayer('inundation-outline');
+        if (map.getSource('inundation-source')) map.removeSource('inundation-source');
 
-        const isSurgeActive = currentMode === 'inundation';
-
-        if (!map.getLayer('inundation-fill')) {
-          map.addLayer({
-            id: 'inundation-fill',
-            type: 'fill',
-            source: 'inundation-source',
-            paint: {
-              'fill-color': '#ef4444',
-              'fill-opacity': isSurgeActive ? 0.42 : 0.12
-            }
-          });
-        } else {
-          map.setPaintProperty('inundation-fill', 'fill-opacity', isSurgeActive ? 0.42 : 0.12);
-        }
-
-        if (!map.getLayer('inundation-outline')) {
-          map.addLayer({
-            id: 'inundation-outline',
-            type: 'line',
-            source: 'inundation-source',
-            paint: {
-              'line-color': '#f87171',
-              'line-width': isSurgeActive ? 2.5 : 1.5,
-              'line-dasharray': [3, 2]
-            }
-          });
-        } else {
-          map.setPaintProperty('inundation-outline', 'line-width', isSurgeActive ? 2.5 : 1.5);
-        }
-
+        // 3. Add Tohoku Route R-12 Corridor
         if (!map.getSource('route-source')) {
           map.addSource('route-source', {
             type: 'geojson',
@@ -181,11 +110,6 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
               'line-opacity': 0.85
             }
           });
-        }
-
-        if (isSurgeActive) {
-          // Focus camera on Tohoku coastal surge zone
-          map.easeTo({ center: [141.31, 38.43], zoom: 11.6, duration: 600 });
         }
       }
     } catch (e) {
@@ -471,7 +395,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
           style={{
             position: 'absolute',
             inset: 0,
-            backgroundColor: 'rgba(7, 13, 23, 0.85)',
+            backgroundColor: 'rgba(0, 0, 0, 0.85)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -523,11 +447,6 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
         </span>
         <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span>Basemap: {lastBaseLayerRef.current.toUpperCase()}</span>
-          {mapMode === 'inundation' && (
-            <span style={{ color: '#ef4444', fontWeight: '700' }}>
-              ● {incidentId === 'florence_2018' ? 'STALENESS SECTORS ACTIVE' : 'SURGE ZONE ACTIVE (+1.4m)'}
-            </span>
-          )}
           <span>· Features: {features.length}</span>
         </span>
       </div>
@@ -562,7 +481,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
           position: 'absolute',
           right: '8px',
           bottom: '8px',
-          backgroundColor: 'rgba(7, 13, 23, 0.75)',
+          backgroundColor: 'rgba(0, 0, 0, 0.75)',
           color: '#cbd5e1',
           padding: '2px 6px',
           borderRadius: '3px',
