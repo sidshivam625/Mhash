@@ -11,6 +11,7 @@ import { usePinnedPlaces } from '@/hooks/usePinnedPlaces';
 import { usePlaceAlerts } from '@/hooks/usePlaceAlerts';
 import { usePublicView } from '@/hooks/usePublicView';
 import { useReport } from '@/state/ReportContext';
+import { useLanguage } from '@/state/LanguageContext';
 import { AskPanel } from './AskPanel';
 import { ChangesPanel } from './ChangesPanel';
 import { CheckerPanel } from './CheckerPanel';
@@ -23,6 +24,7 @@ import { SilencePanel } from './SilencePanel';
 
 export function ForYouPage() {
   const { openReport } = useReport();
+  const { t } = useLanguage();
   const view = usePublicView();
   const places = usePinnedPlaces(view.data?.features.max_places ?? 20);
   const { alerts, dismiss } = usePlaceAlerts(view.data, places.pins);
@@ -30,16 +32,16 @@ export function ForYouPage() {
   const [sharing, setSharing] = useState<string[] | null>(null);
 
   if (view.error && !view.data) return <ErrorState message={view.error.message} onRetry={view.reload} />;
-  if (!view.data) return <LoadingBlock label="Loading what is known…" />;
+  if (!view.data) return <LoadingBlock label={t('Loading what is known…')} />;
   const data = view.data;
 
   return (
     <div className="stack stack--lg">
-      <PageHeader eyebrow="FOR YOU" title={places.pins.length ? 'Updates for your places' : 'Incident updates and your places'}
+      <PageHeader eyebrow={t('FOR YOU')} title={t(places.pins.length ? 'Updates for your places' : 'Incident updates and your places')}
         subtitle={places.pins.length
-          ? `Following ${places.pins.length} ${places.pins.length === 1 ? 'place' : 'places'} in ${data.incident.name}. Updates below compare what was known before with what is known now. Nothing here says anything is safe.`
-          : `Viewing the whole ${data.incident.name} incident. Follow a place below to focus updates on it. Nothing here says anything is safe.`}
-        actions={<Button variant="primary" onClick={() => openReport()}>Share an observation</Button>} />
+          ? t('Following {count} {places} in {incident}. Updates below compare what was known before with what is known now. Nothing here says anything is safe.', { count: places.pins.length, places: t(places.pins.length === 1 ? 'place' : 'places'), incident: data.incident.name })
+          : t('Viewing the whole {incident} incident. Follow a place below to focus updates on it. Nothing here says anything is safe.', { incident: data.incident.name })}
+        actions={<Button variant="primary" onClick={() => openReport()}>{t('Share an observation')}</Button>} />
 
       <div className="foryou-grid">
         <MyPlacesPanel view={data} pins={places.pins} atLimit={places.atLimit} alerts={alerts} onDismissAlerts={dismiss}

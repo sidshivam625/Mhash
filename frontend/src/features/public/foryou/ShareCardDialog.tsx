@@ -15,7 +15,7 @@ import { useToast } from '@/state/ToastContext';
 
 function CardBody({ entityKeys }: { entityKeys: string[] }) {
   const { incident_key } = useRequiredIncident();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const toast = useToast();
   // A card is a stored snapshot, so it is made on request rather than every time the dialog renders.
   const [requested, setRequested] = useState(false);
@@ -27,13 +27,13 @@ function CardBody({ entityKeys }: { entityKeys: string[] }) {
   if (!requested) {
     return (
       <div className="stack">
-        <p>This saves a snapshot of what is known right now, as an image with a link and QR code to the live version.</p>
-        <div className="row row--end"><Button variant="primary" onClick={() => setRequested(true)}>Make the card</Button></div>
+        <p>{t('This saves a snapshot of what is known right now, as an image with a link and QR code to the live version.')}</p>
+        <div className="row row--end"><Button variant="primary" onClick={() => setRequested(true)}>{t('Make the card')}</Button></div>
       </div>
     );
   }
   if (created.error) return <ErrorState message={created.error.message} onRetry={created.reload} />;
-  if (!created.data) return <LoadingBlock label="Making your card…" />;
+  if (!created.data) return <LoadingBlock label={t('Making your card…')} />;
   const card = created.data;
 
   const download = async () => {
@@ -42,10 +42,10 @@ function CardBody({ entityKeys }: { entityKeys: string[] }) {
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${card.code}.png` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-    } catch { toast.show('Could not make a PNG here. Copy the link instead.', 'warning'); }
+    } catch { toast.show(t('Could not make a PNG here. Copy the link instead.'), 'warning'); }
   };
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(card.url); toast.show('Link copied.', 'success'); }
+    try { await navigator.clipboard.writeText(card.url); toast.show(t('Link copied.'), 'success'); }
     catch { toast.show(card.url); }
   };
   const share = async () => {
@@ -59,12 +59,12 @@ function CardBody({ entityKeys }: { entityKeys: string[] }) {
     <div className="stack">
       <img className="share-card" src={card.image_url} alt={describe(card)} />
       <p className="hint">
-        The image says when it was true{card.stale_by ? ' and when it will probably stop being true' : ''}. Anyone who scans the code sees the live version.
+        {t('The image says when it was true')}{card.stale_by ? ` ${t('and when it will probably stop being true')}` : ''}. {t('Anyone who scans the code sees the live version.')}
       </p>
       <div className="row row--end">
-        <Button onClick={download}><Download size={14} aria-hidden /> Download image</Button>
-        <Button onClick={copyLink}><Link2 size={14} aria-hidden /> Copy link</Button>
-        {'share' in navigator && <Button variant="primary" onClick={share}><Share size={14} aria-hidden /> Share…</Button>}
+        <Button onClick={download}><Download size={14} aria-hidden /> {t('Download image')}</Button>
+        <Button onClick={copyLink}><Link2 size={14} aria-hidden /> {t('Copy link')}</Button>
+        {'share' in navigator && <Button variant="primary" onClick={share}><Share size={14} aria-hidden /> {t('Share…')}</Button>}
       </div>
     </div>
   );
@@ -74,8 +74,9 @@ const describe = (card: CreatedCard) =>
   `Share card ${card.code}, as of ${formatClock(card.as_of, card.time_zone)}${card.stale_by ? `, likely out of date by about ${formatClock(card.stale_by, card.time_zone)}` : ''}`;
 
 export function ShareCardDialog({ entityKeys, onClose }: { entityKeys: string[] | null; onClose: () => void }) {
+  const { t } = useLanguage();
   return (
-    <Dialog open={entityKeys !== null} onClose={onClose} title="A card that says when it expires" subtitle="A copy cannot update itself, so this one states how long it can be trusted.">
+    <Dialog open={entityKeys !== null} onClose={onClose} title={t('A card that says when it expires')} subtitle={t('A copy cannot update itself, so this one states how long it can be trusted.')}>
       {entityKeys && <CardBody entityKeys={entityKeys} />}
     </Dialog>
   );
