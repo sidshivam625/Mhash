@@ -42,8 +42,9 @@ export const Sidebar: React.FC = () => {
     { id: 'overview', label: 'Analysis Overview', icon: LayoutDashboard },
     { id: 'evidence', label: 'Evidence Explorer', icon: Layers },
     { id: 'tasks', label: 'Verification Queue', icon: ListTodo, badge: '08' },
-    { id: 'replay', label: 'Replay & Evaluation', icon: History, badge: 'Cutoff' },
+    { id: 'replay', label: 'Replay & Objective 4', icon: History, badge: 'Real Data' },
     { id: 'sources', label: 'Source Ingestion', icon: Activity }
+
   ];
 
   const responderNav: NavItem[] = [
