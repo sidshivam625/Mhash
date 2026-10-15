@@ -1,6 +1,7 @@
 // Evidence workspace endpoints (sign-in, overview, reports, imports, reviews). Which of these a person may call is
 // decided by the server from their session; the UI only hides what would be refused.
 import { http } from './http';
+import type { Decay, Heatmap, SourceTimeline } from './types/insight';
 import type {
   Bootstrap, FieldCheck, ImportMapping, ImportPreview, ImportResult, ObservationInput, ObservationReceipt,
   Overview, ReviewDecision, SessionUser, SourceStatus, SearchResponse, ComparisonResponse
@@ -32,6 +33,14 @@ export const workspaceApi = {
 
   review: (key: string, claimId: number, decision: ReviewDecision, rationale: string) =>
     http.post<{ review_id: number; created_at: string }>(`${incident(key)}/reviews`, { claim_id: claimId, decision, rationale }),
+
+  // Analyst views of evidence age (see docs/insight.md)
+  heatmap: (key: string, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<Heatmap>(`${incident(key)}/insight/heatmap`, { as_of: asOf }, signal),
+  sourceTimeline: (key: string, item: { entity_key: string; variable_key: string; scope_key: string }, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<SourceTimeline>(`${incident(key)}/insight/timeline`, { ...item, as_of: asOf }, signal),
+  decay: (key: string, asOf?: string | null, signal?: AbortSignal) =>
+    http.get<Decay>(`${incident(key)}/insight/decay`, { as_of: asOf }, signal),
 
   sources: (key: string, signal?: AbortSignal) => http.get<SourceStatus[]>(`${incident(key)}/sources`, undefined, signal),
   checks: (key: string, signal?: AbortSignal) => http.get<FieldCheck[]>(`${incident(key)}/checks`, undefined, signal)

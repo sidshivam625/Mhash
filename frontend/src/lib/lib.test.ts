@@ -178,3 +178,33 @@ describe('evidenceValue', () => {
     expect(evidenceValue(bootstrap, null)).toBe('No confirmed report');
   });
 });
+
+import { heatClass, linear, log, readCurve, ticks } from './insight';
+import type { DecayCurve } from '@/api/types/insight';
+
+describe('insight helpers', () => {
+  it('scales map a domain onto a range, linearly and logarithmically', () => {
+    expect(linear([0, 10], [100, 200])(5)).toBe(150);
+    expect(ticks([0, 10], 3)).toEqual([0, 5, 10]);
+    const l = log([60, 86400], [0, 100]);
+    expect(l(60)).toBeCloseTo(0); expect(l(86400)).toBeCloseTo(100);
+    expect(l(Math.sqrt(60 * 86400))).toBeCloseTo(50);
+  });
+  it('classifies report age relative to its own freshness limit', () => {
+    expect(heatClass(null, 1800)).toBe('none');
+    expect(heatClass(600, 1800)).toBe('fresh');
+    expect(heatClass(1500, 1800)).toBe('aging');
+    expect(heatClass(3600, 1800)).toBe('stale');
+    expect(heatClass(10000, 1800)).toBe('old');
+    expect(heatClass(99999, null)).toBe('fresh');      // no limit defined: not called stale
+  });
+  const curve = (o: Partial<DecayCurve>): DecayCurve => ({ variable_key: 'v', name: 'V', entity_type: 'road', limit_seconds: 1800, threshold_basis: 'product_rule', pairs: 100, copies_excluded: 0, bins: [],
+    half_life_seconds: null, persistence_age_seconds: null, agreement_at_limit: 0.96, measured_from_s: 600, measured_to_s: 80000, rate_at_shortest: 0.9, verdict: 'stricter_than_needed', ...o });
+  it('words each verdict without overstating it', () => {
+    expect(readCurve(curve({}), 0.9)).toMatch(/96% .* stricter than the evidence requires/);
+    expect(readCurve(curve({ verdict: 'noisy_reports', rate_at_shortest: 0.55 }), 0.9)).toMatch(/cannot say whether the 30 min limit is right/);
+    expect(readCurve(curve({ verdict: 'limit_shorter_than_measurable', rate_at_shortest: 0.85 }), 0.9)).toMatch(/cannot be measured/);
+    expect(readCurve(curve({ verdict: 'looser_than_needed', agreement_at_limit: 0.5, rate_at_shortest: 0.97 }), 0.9)).toMatch(/may be too loose/);
+    expect(readCurve(curve({ verdict: 'not_enough_data' }), 0.9)).toMatch(/Not enough/);
+  });
+});

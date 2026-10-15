@@ -91,6 +91,16 @@ export function loadConfig(env = process.env) {
       roundMinutes: num(env, 'CARD_ROUND_MINUTES', 5, 1, 60),
       perIpPerHour: num(env, 'CARD_PER_IP_PER_HOUR', 20, 1, 1000)
     },
+    // The analyst views over evidence age: heat map, source timeline, decay curves.
+    insight: {
+      buckets: num(env, 'INSIGHT_HEATMAP_BUCKETS', 48, 6, 200),
+      maxBuckets: 200,
+      maxRows: num(env, 'INSIGHT_MAX_REPORTS', 20000, 100, 200000),
+      // The level of agreement a freshness limit should correspond to ("after the limit, about this share of states still hold").
+      targetAgreement: num(env, 'INSIGHT_TARGET_AGREEMENT', 0.9, 0.5, 0.99),
+      minBinPairs: num(env, 'INSIGHT_MIN_BIN_PAIRS', 10, 2, 1000),
+      maxGapHours: num(env, 'INSIGHT_MAX_GAP_HOURS', 24, 1, 720)
+    },
     places: {
       maxKeys: num(env, 'PLACES_MAX_KEYS', 20, 1, 50),
       refreshSeconds: num(env, 'PUBLIC_REFRESH_SECONDS', 120, 30, 3600)

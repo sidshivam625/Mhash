@@ -35,21 +35,21 @@ export function ForYouPage() {
 
   return (
     <div className="stack stack--lg">
-      <PageHeader eyebrow="FOR YOU" title="What changed, for you."
-        subtitle="Your places, what is out of date, and what nobody is reporting. Nothing here says anything is safe."
+      <PageHeader eyebrow="FOR YOU" title={places.pins.length ? 'Updates for your places' : 'Incident updates and your places'}
+        subtitle={places.pins.length
+          ? `Following ${places.pins.length} ${places.pins.length === 1 ? 'place' : 'places'} in ${data.incident.name}. Updates below compare what was known before with what is known now. Nothing here says anything is safe.`
+          : `Viewing the whole ${data.incident.name} incident. Follow a place below to focus updates on it. Nothing here says anything is safe.`}
         actions={<Button variant="primary" onClick={() => openReport()}>Share an observation</Button>} />
 
       <div className="foryou-grid">
-        <div className="stack stack--lg">
-          <ChangesPanel view={data} pins={places.pins} />
-          <MyPlacesPanel view={data} pins={places.pins} atLimit={places.atLimit} alerts={alerts} onDismissAlerts={dismiss}
-            onPin={places.pin} onUnpin={places.unpin} onExplain={setExplaining} onShare={setSharing} />
-        </div>
-        <div className="stack stack--lg">
-          <LocationPanel view={data} onPin={places.pin} />
-          <RoutePanel />
-          <SilencePanel />
-        </div>
+        <MyPlacesPanel view={data} pins={places.pins} atLimit={places.atLimit} alerts={alerts} onDismissAlerts={dismiss}
+          onPin={places.pin} onUnpin={places.unpin} onExplain={setExplaining} onShare={setSharing} />
+        <LocationPanel view={data} onPin={places.pin} />
+      </div>
+      <ChangesPanel view={data} pins={places.pins} />
+      <div className="foryou-grid">
+        <RoutePanel />
+        <SilencePanel />
       </div>
       <div className="foryou-grid">
         <CheckerPanel features={data.features} />

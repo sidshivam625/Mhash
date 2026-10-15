@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import type { PublicItem, PublicView } from '@/api/types/public';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Field } from '@/components/ui/Field';
 import { Notice } from '@/components/ui/Notice';
 import { Panel } from '@/components/ui/Panel';
 import type { Alert } from '@/lib/alerts';
+import { groupedFollowablePlaces } from '@/lib/placeChoices';
 import { PublicItemCard } from './PublicItemCard';
 
 interface MyPlacesPanelProps {
@@ -32,16 +33,12 @@ function NotificationButton() {
 }
 
 export function MyPlacesPanel({ view, pins, atLimit, alerts, onDismissAlerts, onPin, onUnpin, onExplain, onShare }: MyPlacesPanelProps) {
-  const reported = new Set(view.items.map(i => i.entity_key));
-  const candidates = view.places.filter(p => reported.has(p.entity_key) && !pins.includes(p.entity_key));
+  const groups = groupedFollowablePlaces(view.places, pins);
 
   return (
-    <Panel eyebrow="MY PLACES · KEPT ON THIS DEVICE" title="The places you follow" actions={<NotificationButton />}>
+    <Panel eyebrow="STEP 1 · CHOOSE YOUR SCOPE" title="Places you follow" actions={pins.length > 0 && <NotificationButton />}>
       <div className="stack">
-        <p className="hint">
-          You are alerted only when a reported value changes, a report passes its freshness limit, a report expires, or sources start to disagree.
-          A newer report with the same value is not an alert. Which places you follow never leaves this device.
-        </p>
+        <p className="hint">Follow places to focus the comparison. This browser remembers your choices; only their IDs are sent with a comparison request.</p>
 
         {alerts.length > 0 && (
           <Notice tone="warn" title="Since you last checked">
@@ -50,15 +47,27 @@ export function MyPlacesPanel({ view, pins, atLimit, alerts, onDismissAlerts, on
           </Notice>
         )}
 
-        <select className="select" aria-label="Add a place" value="" disabled={atLimit || !candidates.length} onChange={e => e.target.value && onPin(e.target.value)}>
-          <option value="">{atLimit ? 'You have pinned the maximum' : 'Add a place…'}</option>
-          {candidates.map(p => <option key={p.entity_key} value={p.entity_key}>{p.name}</option>)}
-        </select>
+        <Field label="Follow a place">
+          <select className="select" value="" disabled={atLimit || !groups.length} onChange={e => e.target.value && onPin(e.target.value)}>
+            <option value="">{atLimit ? 'Maximum places followed' : 'Choose a place…'}</option>
+            {groups.map(group => <optgroup key={group.label} label={group.label}>
+              {group.places.map(place => <option key={place.entity_key} value={place.entity_key}>{place.name}</option>)}
+            </optgroup>)}
+          </select>
+        </Field>
 
         {pins.length === 0
-          ? <EmptyState title="No places pinned yet">Add your home, school or village above, or use your location.</EmptyState>
-          : (
-            <div className="card-grid">
+          ? <p className="hint">No places followed yet. The comparison below covers the whole incident.</p>
+          : <>
+            <div className="followed-list" aria-label="Followed places">
+              {pins.map(key => <span className="followed-list__item" key={key}>
+                {view.places.find(place => place.entity_key === key)?.name ?? key}
+                <Button small variant="quiet" onClick={() => onUnpin(key)} aria-label={`Stop following ${view.places.find(place => place.entity_key === key)?.name ?? key}`}>Remove</Button>
+              </span>)}
+            </div>
+            <details>
+              <summary>See current evidence for followed places</summary>
+              <div className="card-grid">
               {pins.flatMap(key => {
                 const items = view.items.filter(i => i.entity_key === key && i.state !== 'no_report');
                 if (!items.length) {
@@ -73,8 +82,10 @@ export function MyPlacesPanel({ view, pins, atLimit, alerts, onDismissAlerts, on
                     onTogglePin={() => onUnpin(key)} onExplain={() => onExplain(item)} onShare={() => onShare([key])} />
                 ));
               })}
-            </div>
-          )}
+              </div>
+            </details>
+          </>}
+        <details><summary>What triggers an alert?</summary><p className="hint">While this page is open, it checks for a changed reported value, a freshness limit being passed, a report expiring, or new disagreement. A newer report with the same value is not an alert. Browser notifications appear only when you grant permission and this page is in the background.</p></details>
       </div>
     </Panel>
   );
