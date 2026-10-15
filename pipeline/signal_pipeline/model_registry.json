@@ -1,0 +1,28 @@
+{
+  "_about": "Which of our tracked properties the model is asked to judge, and how its units and states line up with ours. The model was built for a small registry (water level, temperature, free shelter spaces, road status, shelter capacity status) on a 15-minute grid. A property listed here that is not one of those is a stretch: the model has not been shown to work on it, and the report says so. A property not listed here is simply not sent to the model. Values we cannot map to a state the model knows (for example a shelter that is 'closed') are not sent either, and are counted in the report.",
+
+  "step_seconds": 900,
+
+  "properties": {
+    "gauge_height": {
+      "kind": "numeric", "unit": "m", "tolerance": 0.1, "hazard_family": "water",
+      "grid": { "steps": 48, "minimum_observed": 24, "max_age_seconds": 3600 },
+      "model_equivalent": "water_level", "validated_by_model_team": true
+    },
+    "capacity_remaining": {
+      "kind": "numeric", "unit": "count", "tolerance": 2.0, "hazard_family": "unspecified",
+      "grid": { "steps": 48, "minimum_observed": 24, "max_age_seconds": 3600 },
+      "model_equivalent": "shelter_free_count", "validated_by_model_team": true
+    },
+    "accessibility": {
+      "kind": "categorical", "unit": "state", "model_states": ["open", "restricted", "closed", "unknown", "other"],
+      "states": { "open": "open", "restricted": "restricted", "blocked": "closed" },
+      "model_equivalent": "road_access_status", "validated_by_model_team": true
+    },
+    "operational_status": {
+      "kind": "categorical", "unit": "state", "model_states": ["available", "full", "unknown", "other"],
+      "states": { "open": "available", "full_intake_paused": "full" },
+      "model_equivalent": "shelter_capacity_status", "validated_by_model_team": true
+    }
+  }
+}

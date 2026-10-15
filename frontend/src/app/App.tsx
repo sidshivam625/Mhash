@@ -22,7 +22,7 @@ function RequireRole({ path, children }: { path: string; children: ReactNode }) 
   return (
     <EmptyState title="This screen is not available to you">
       {role === 'public'
-        ? (authMode === 'demo' ? 'It is for staff. Switch to Analyst or Responder with "Demo roles" at the top of the page.' : 'It is for signed-in staff. Use "Staff sign-in" at the top of the page.')
+        ? (authMode === 'demo' ? 'It is for staff. Switch to Analyst or Responder with "Demo roles" at the top of the page.' : authMode === 'none' ? 'It is for staff, and staff sign-in is not set up on this site yet.' : 'It is for signed-in staff. Use "Staff sign-in" at the top of the page.')
         : 'It belongs to a different role.'}
     </EmptyState>
   );

@@ -36,10 +36,10 @@ test('demo mode signs in by role without a key, and only for staff roles', async
   assert.equal((await (await request('/api/session', undefined, { Cookie: cookie })).json()).user, null);
 });
 
-test('key mode (the default) refuses role sign-in', async t => {
-  const request = await start(t, { accounts: [] });
+test('with no sign-in configured (the default) role sign-in is refused', async t => {
+  const request = await start(t, {});
   assert.equal((await request('/api/session', { role: 'analyst' })).status, 400);
-  assert.equal((await (await request('/api/session')).json()).auth_mode, 'keys');
+  assert.equal((await (await request('/api/session')).json()).auth_mode, 'none');
 });
 
 test('the wildcard incident opens every incident, a named list opens only its own', () => {

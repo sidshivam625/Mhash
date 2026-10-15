@@ -5,7 +5,8 @@ import type { Features } from './public';
 
 export type Role = 'analyst' | 'responder';
 /** 'demo' lets anyone switch roles without a key. It exists only for development and supervised demos. */
-export type AuthMode = 'keys' | 'demo';
+/** google: staff sign in with a Google account. demo: role buttons, local use only. none: staff sign-in is not set up. */
+export type AuthMode = 'google' | 'demo' | 'none';
 export type DataMode = 'live' | 'synthetic' | 'archive';
 export type GeoJsonGeometry = { type: string; coordinates: unknown };
 

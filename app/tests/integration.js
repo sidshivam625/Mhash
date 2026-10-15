@@ -13,6 +13,8 @@ import { createApp } from '../server.js';
 import { loadConfig } from '../config.js';
 import { createAi } from '../ai/index.js';
 import { PublicFeatures } from '../features/public.js';
+import { fakeGoogle, signInAs } from './fake-google.js';
+import { parseUsers } from '../auth.js';
 
 loadEnvFile('.env');
 const suffix=randomBytes(5).toString('hex'),scratch=`ft_web_test_${suffix}`;
@@ -40,22 +42,24 @@ try {
   await mkdir('db/.tmp',{recursive:true});
   dir=await mkdtemp(path.resolve('db/.tmp/web-'));
   db=database(env);
-  const accounts=[
-    {token:'analyst-test-key-000000000000',role:'analyst',name:'Analyst',actor_key:'workspace-analyst',incidents:['demo-flood-01']},
-    {token:'responder-test-key-0000000000',role:'responder',name:'Responder',actor_key:'workspace-responder',incidents:['demo-flood-01']},
-    {token:'reviewer-test-key-00000000000',role:'analyst',name:'Second reviewer',actor_key:'fixture-reviewer',incidents:['demo-flood-01']}
+  // Staff sign in through the real Google flow against a fake Google; the server alone decides each person's role.
+  const people=[
+    {email:'analyst@example.com',role:'analyst',name:'Analyst',actor_key:'workspace-analyst',incidents:['demo-flood-01']},
+    {email:'responder@example.com',role:'responder',name:'Responder',actor_key:'workspace-responder',incidents:['demo-flood-01']},
+    {email:'reviewer@example.com',role:'analyst',name:'Second reviewer',actor_key:'fixture-reviewer',incidents:['demo-flood-01']}
   ];
+  const fake=fakeGoogle({users:parseUsers(JSON.stringify(people))});
   const cfg=loadConfig({}),ai=createAi(cfg),workspace=new Workspace(db,{dataDir:dir});
   let tick=0; // every call looks later than the cache window, so the shared snapshot is rebuilt after the test moves the DB clock
   const features=new PublicFeatures({workspace,db,cfg,ai,now:()=>(tick+=60000)});
   await mkdir(path.join(dir,'web'));await writeFile(path.join(dir,'web','index.html'),'<!doctype html><title>SIGNAL app</title>');
-  server=createApp({workspace,features,ai,cfg,accounts,rates:{write:1000,read:1000,ai:1000,login:1000},webRoot:path.join(dir,'web')});server.listen(0,'127.0.0.1');await once(server,'listening');
+  server=createApp({workspace,features,ai,cfg,authMode:'google',google:fake.google,rates:{write:1000,read:1000,ai:1000,login:1000},webRoot:path.join(dir,'web')});server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   async function req(route,body,cookie){const r=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();return{status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
   const route='/api/incidents/demo-flood-01/';
-  const analyst=(await req('/api/session',{token:accounts[0].token})).cookie;
-  const responder=(await req('/api/session',{token:accounts[1].token})).cookie;
-  const reviewer=(await req('/api/session',{token:accounts[2].token})).cookie;
+  const analyst=(await signInAs(base,fake,{email:people[0].email,name:people[0].name})).cookie;
+  const responder=(await signInAs(base,fake,{email:people[1].email,name:people[1].name})).cookie;
+  const reviewer=(await signInAs(base,fake,{email:people[2].email,name:people[2].name})).cookie;
   const boot=await req('/api/bootstrap');assert.equal(boot.status,200);assert(!boot.data.incidents.some(i=>i.incident_key==='private-incident'));
   assert.equal((await req('/api/incidents/private-incident/overview')).status,404);ok('public list and object reads exclude restricted incident');
   assert.equal((await req(route+'overview?as_of=2026-10-14T05:06:00Z')).status,401);
@@ -170,7 +174,7 @@ try {
   const sil=await req(pub+'silence');assert.equal(sil.status,200);assert(Array.isArray(sil.data.silent)&&Array.isArray(sil.data.feeds));
   assert(sil.data.silent.some(s=>s.cause==='never_reported'));ok('silenceCard lists never-reported properties and names the cause');
   await owner.query(`INSERT INTO core.entities(entity_key,entity_type,name,data_mode,geom,geometry_basis)
-    VALUES('zone-test','evacuation_zone','Test village','synthetic',ST_SetSRID(ST_Buffer(ST_MakePoint(0.098,0.098),0.002),4326),'prepared_demo_asset')`);
+    VALUES('zone-test','evacuation_zone','Test village','synthetic',ST_SetSRID(ST_Buffer(ST_MakePoint(91.698,26.198),0.002),4326),'prepared_demo_asset')`);
   await owner.query("INSERT INTO core.entity_incidents(entity_id,incident_id) SELECT e.entity_id,i.incident_id FROM core.entities e,core.incidents i WHERE e.entity_key='zone-test' AND i.incident_key='demo-flood-01'");
   const opts=await req(pub+'routes');assert(opts.data.options.from.some(z=>z.entity_key==='zone-test')&&opts.data.options.to.some(s=>s.entity_key==='shelter-a'));
   const routed=await req(pub+'routes?from=zone-test&to=shelter-a');assert.equal(routed.status,200,JSON.stringify(routed.data));
