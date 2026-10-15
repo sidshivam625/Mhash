@@ -11,6 +11,7 @@ async function site() {
   await mkdir(path.join(root, 'assets'), { recursive: true });
   await writeFile(path.join(root, 'index.html'), '<!doctype html><title>app</title>');
   await writeFile(path.join(root, 'assets', 'app-abc123.js'), 'console.log(1)');
+  await writeFile(path.join(root, 'assets', 'map-worker-abc123.mjs'), 'self.onmessage=()=>{}');
   await writeFile(path.join(parent, 'secret.txt'), 'secret');       // a sibling of the web root: must stay unreachable
   return { serve: createStaticHandler(root), cleanup: () => rm(parent, { recursive: true, force: true }) };
 }
@@ -20,6 +21,8 @@ test('serves built files with the right type and caching', async () => {
   const js = await serve('/assets/app-abc123.js');
   assert.equal(js.status, 200); assert.match(js.headers['Content-Type'], /javascript/); assert.match(js.headers['Cache-Control'], /immutable/);
   assert.equal((await serve('/index.html')).headers['Cache-Control'], 'no-cache');
+  // The map's web worker is a module file; a browser refuses a module script served as octet-stream.
+  assert.match((await serve('/assets/map-worker-abc123.mjs')).headers['Content-Type'], /javascript/);
   await cleanup();
 });
 

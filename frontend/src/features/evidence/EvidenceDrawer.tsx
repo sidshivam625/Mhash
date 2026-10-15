@@ -1,6 +1,7 @@
 // "Follow the evidence": every report behind one place-and-property, with the times kept apart (observed vs received),
 // who published it, whether it was reviewed, and why it is shown as current or out of date.
 import type { Card, Overview } from '@/api/types/workspace';
+import { GeoMap } from '@/components/map/GeoMapLazy';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
@@ -26,6 +27,7 @@ export function EvidenceDrawer({ card, overview, onClose }: { card: Card | null;
             <StateBadge state={freshnessToState(card.freshness)} />
             <span className="hint">Age {formatDuration(card.age_seconds)} · {card.verified_origins} verified independent origin{card.verified_origins === 1 ? '' : 's'}</span>
           </div>
+          {card.geometry && <GeoMap entities={overview.entities} cards={overview.cards} selected={card.entity_key} height={220} lockColour />}
           {card.rule && (
             <p className="hint">
               Out of date after {formatDuration(card.rule.max_age_seconds)}. That limit is {BASIS_LABEL[card.rule.threshold_basis]}, not a measured fact about this place. {card.rule.notes ?? ''}

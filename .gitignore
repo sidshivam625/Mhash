@@ -10,3 +10,10 @@ node_modules
 .env.app.local
 .data/
 test-results/
+.tools/
+.tmp-tests/
+__pycache__/
+docs/presentation/
+SIGNAL_judges_sdlc.pptx
+~$SIGNAL_judges_sdlc.pptx
+dart_24h_v04.zip

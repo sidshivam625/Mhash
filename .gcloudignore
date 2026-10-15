@@ -1,0 +1,17 @@
+# Cloud Run --source uploads this archive before Docker applies .dockerignore.
+# Keep only the Docker build inputs in the archive.
+/*
+!/Dockerfile
+!/.dockerignore
+!/package.json
+!/package-lock.json
+!/app/
+!/frontend/
+
+# Never upload local frontend configuration, dependencies, or generated output.
+/frontend/.env*
+/frontend/node_modules/
+/frontend/dist/
+/frontend/docs/
+/frontend/references/
+/frontend/test-results/

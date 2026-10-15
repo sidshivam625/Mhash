@@ -13,6 +13,7 @@ import { EvidenceLedger } from '@/features/evidence/EvidenceLedger';
 import { OverviewMetrics } from '@/features/evidence/OverviewMetrics';
 import { OverviewView } from '@/features/evidence/OverviewView';
 import { ObservationTimeline } from '@/features/evidence/ObservationTimeline';
+import { ReplayMap } from './ReplayMap';
 import { formatWhen, toLocalInput } from '@/lib/time';
 import type { Card } from '@/api/types/workspace';
 
@@ -39,6 +40,7 @@ function ReplayControls({ overview, asOf, onChange }: { overview: Overview; asOf
 export function ReplayPage() {
   const [asOf, setAsOf] = useState<string | null>(null);
   const [open, setOpen] = useState<Card | null>(null);
+  const [playing, setPlaying] = useState(false);
   return (
     <OverviewView asOf={asOf}>
       {overview => (
@@ -47,6 +49,9 @@ export function ReplayPage() {
             subtitle={`Showing evidence known at ${formatWhen(overview.cutoff, overview.time_zone)}${asOf ? ' (historical)' : ' (now)'}.`} />
           {asOf && <Notice tone="warn" title="Historical view">Nothing that arrived or was reviewed after this moment is shown.</Notice>}
           <Panel><ReplayControls overview={overview} asOf={asOf} onChange={setAsOf} /></Panel>
+          <Panel title="The map at that moment" subtitle="Scrub or play through the incident. Everything shown was known at the chosen moment, and nothing later.">
+            <ReplayMap overview={overview} asOf={asOf} playing={playing} onPlaying={setPlaying} onChange={setAsOf} onOpen={setOpen} />
+          </Panel>
           <OverviewMetrics overview={overview} />
           <Panel title="Observation → receipt" subtitle="Each bar runs from when something was observed to when we received it">
             <ObservationTimeline overview={overview} />
