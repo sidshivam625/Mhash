@@ -1,98 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { Layers, List, ZoomIn, ZoomOut, Compass, Eye, Globe } from 'lucide-react';
+import { Layers, List, ZoomIn, ZoomOut, Compass, Eye, Globe, MapPinOff } from 'lucide-react';
 import { StatusBadge } from '../ui/StatusBadge';
 import { MapLibreCanvas } from './map/MapLibreCanvas';
 import { SimulatedMapCanvas } from './map/SimulatedMapCanvas';
 import { MapFeature, MapLayerMode, MapFeatureFilter, MapController } from './map/MapTypes';
+import { MOCK_TOHOKU_MAP_FEATURES, getIncidentMapConfig } from './map/incidentMapData';
+import { useIncident } from '../../app/context/IncidentContext';
 
 export type { MapFeature, MapLayerMode, MapFeatureFilter };
-
-export const MOCK_MAP_FEATURES: MapFeature[] = [
-  {
-    id: 'ev-road-01',
-    name: 'Route R-12 (KM 14-22)',
-    property: 'Accessibility',
-    value: 'Pre-surge open report',
-    status: 'ageing',
-    severityLevel: 'amber',
-    x: '30%',
-    y: '54%',
-    type: 'road',
-    details: 'Reported passable prior to 10:20 water surge. Requires fresh field reconfirmation.',
-    coordinates: [141.285, 38.420],
-    isSyntheticLocation: true
-  },
-  {
-    id: 'ev-warning-03',
-    name: 'Sector A Coastal Warning W-04',
-    property: 'Bulletin Chain',
-    value: 'Version conflict (v1 vs v2)',
-    status: 'contested',
-    severityLevel: 'red',
-    x: '46%',
-    y: '32%',
-    type: 'hazard',
-    details: 'Multiple active bulletin revisions without explicit revocation chain.',
-    coordinates: [141.320, 38.440],
-    isSyntheticLocation: true
-  },
-  {
-    id: 'ev-shelter-02',
-    name: 'Shelter S-02 Civic Center',
-    property: 'Capacity',
-    value: '18 beds remaining',
-    status: 'supported',
-    severityLevel: 'green',
-    x: '18%',
-    y: '34%',
-    type: 'shelter',
-    details: 'Direct coordinator headcount confirms 18 beds available. Road passability to site is separate.',
-    coordinates: [141.250, 38.445],
-    isSyntheticLocation: true
-  },
-  {
-    id: 'ev-bridge-04',
-    name: 'Causeway Bridge B-04',
-    property: 'Water Clearance',
-    value: 'Deck submerged +0.35m',
-    status: 'contested',
-    severityLevel: 'red',
-    x: '62%',
-    y: '65%',
-    type: 'hazard',
-    details: 'Telemetry ST-99 reports deck overtopped; physical barrier verification active.',
-    coordinates: [141.305, 38.415],
-    isSyntheticLocation: true
-  },
-  {
-    id: 'ev-power-05',
-    name: 'Sector A Substation',
-    property: 'Grid Feeder',
-    value: 'Telemetry link delayed',
-    status: 'delayed',
-    severityLevel: 'amber',
-    x: '75%',
-    y: '25%',
-    type: 'telemetry',
-    details: 'SCADA heartbeat missed for 22 min. Last known state: Feeder 2 tripped.',
-    coordinates: [141.265, 38.455],
-    isSyntheticLocation: true
-  },
-  {
-    id: 'unit-4-pos',
-    name: 'Responder Unit 4',
-    property: 'Field Mission',
-    value: 'En route to Causeway Bridge',
-    status: 'supported',
-    severityLevel: 'blue',
-    x: '52%',
-    y: '58%',
-    type: 'unit',
-    details: 'Assigned to verify physical barrier status on west bridgehead.',
-    coordinates: [141.295, 38.418],
-    isSyntheticLocation: true
-  }
-];
+export const MOCK_MAP_FEATURES = MOCK_TOHOKU_MAP_FEATURES;
 
 export interface IllustrativeMapPanelProps {
   onSelectFeature?: (featureId: string) => void;
@@ -100,6 +16,7 @@ export interface IllustrativeMapPanelProps {
   height?: string;
   showLayers?: boolean;
   features?: MapFeature[];
+  incidentId?: string;
 }
 
 export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
@@ -107,8 +24,15 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
   selectedFeatureId,
   height = '500px',
   showLayers = true,
-  features = MOCK_MAP_FEATURES
+  features,
+  incidentId
 }) => {
+  const { selectedIncidentId: contextIncidentId, selectedIncident } = useIncident();
+  const activeIncidentId = incidentId || contextIncidentId || 'inc-tohk-01';
+  const mapConfig = getIncidentMapConfig(activeIncidentId);
+
+  const activeFeatures = features !== undefined ? features : mapConfig.features;
+
   const [mapMode, setMapMode] = useState<MapLayerMode>('terrain');
   const [lastBaseMode, setLastBaseMode] = useState<'terrain' | 'satellite'>('terrain');
   const [activeFilter, setActiveFilter] = useState<MapFeatureFilter>('all');
@@ -118,14 +42,14 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
   const [engineFallbackNotice, setEngineFallbackNotice] = useState<string | null>(null);
 
   const mapControllerRef = useRef<MapController | null>(null);
-  const currentGisZoomRef = useRef<number>(11.5);
+  const currentGisZoomRef = useRef<number>(mapConfig.zoom);
 
   const handleZoomIn = () => {
     if (rendererEngine === 'maplibre' && mapControllerRef.current) {
       mapControllerRef.current.zoomIn();
       const z = mapControllerRef.current.getZoom();
       currentGisZoomRef.current = z;
-      setZoomLevel(Math.min(Math.max(1.0 + (z - 11.5) * 0.1, 0.85), 1.45));
+      setZoomLevel(Math.min(Math.max(1.0 + (z - mapConfig.zoom) * 0.1, 0.85), 1.45));
     } else {
       setZoomLevel((z) => Math.min(z + 0.15, 1.45));
     }
@@ -136,7 +60,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
       mapControllerRef.current.zoomOut();
       const z = mapControllerRef.current.getZoom();
       currentGisZoomRef.current = z;
-      setZoomLevel(Math.min(Math.max(1.0 + (z - 11.5) * 0.1, 0.85), 1.45));
+      setZoomLevel(Math.min(Math.max(1.0 + (z - mapConfig.zoom) * 0.1, 0.85), 1.45));
     } else {
       setZoomLevel((z) => Math.max(z - 0.15, 0.85));
     }
@@ -145,14 +69,14 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
   const handleResetView = () => {
     if (rendererEngine === 'maplibre' && mapControllerRef.current) {
       mapControllerRef.current.resetView();
-      currentGisZoomRef.current = 11.5;
+      currentGisZoomRef.current = mapConfig.zoom;
     }
     setZoomLevel(1);
   };
 
-  const selectedFeature = features.find((f) => f.id === selectedFeatureId);
+  const selectedFeature = activeFeatures.find((f) => f.id === selectedFeatureId);
 
-  const filteredFeatures = features.filter((f) => {
+  const filteredFeatures = activeFeatures.filter((f) => {
     if (activeFilter === 'shelters') return f.type === 'shelter';
     if (activeFilter === 'hazards') return f.type === 'hazard';
     if (activeFilter === 'roads') return f.type === 'road';
@@ -163,6 +87,62 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
     console.warn('MapLibre GL reported error, fallback enabled:', error.message);
     setEngineFallbackNotice('Tile network unreachable. Fallback to vector model enabled.');
   };
+
+  if (!mapConfig.hasGeographicData) {
+    return (
+      <div
+        style={{
+          minHeight: height,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'var(--color-bg-surface-subtle)',
+          border: '1px dashed var(--color-border)',
+          borderRadius: 'var(--radius-md)',
+          padding: 'var(--space-6)',
+          textAlign: 'center',
+          gap: 'var(--space-3)'
+        }}
+      >
+        <div
+          style={{
+            width: '52px',
+            height: '52px',
+            borderRadius: '50%',
+            backgroundColor: 'var(--color-bg-surface)',
+            border: '1px solid var(--color-border)',
+            display: 'grid',
+            placeItems: 'center',
+            color: 'var(--color-text-muted)'
+          }}
+        >
+          <MapPinOff size={26} />
+        </div>
+        <div>
+          <h3 style={{ fontSize: 'var(--font-size-md)', fontWeight: 'bold', color: 'var(--color-text-primary)', margin: 0 }}>
+            No Geographic Data Available for this Incident
+          </h3>
+          <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', maxWidth: '440px', margin: '6px auto 0' }}>
+            No GIS coordinates, boundary polygons, or spatial evidence markers are registered for <strong>{selectedIncident?.title || activeIncidentId}</strong>.
+          </p>
+        </div>
+        <span
+          style={{
+            fontSize: '11px',
+            padding: '3px 10px',
+            borderRadius: 'var(--radius-xs)',
+            backgroundColor: '#f1f5f9',
+            color: '#475569',
+            border: '1px solid #cbd5e1',
+            fontWeight: '600'
+          }}
+        >
+          DATASET SPECIFICATION: NO SPATIAL LAYERS CONFIGURED
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
@@ -231,7 +211,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                 onClick={() => {
                   setMapMode((prev) => (prev === 'inundation' ? lastBaseMode : 'inundation'));
                 }}
-                title={mapMode === 'inundation' ? 'Click to toggle off surge overlay' : 'Toggle coastal water surge hazard overlay'}
+                title={mapMode === 'inundation' ? 'Click to toggle off overlay' : (activeIncidentId === 'florence_2018' ? 'Toggle Florence staleness sector polygons' : 'Toggle coastal water surge hazard overlay')}
                 style={{
                   padding: '3px 8px',
                   borderRadius: 'var(--radius-xs)',
@@ -249,7 +229,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                 {mapMode === 'inundation' && (
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
                 )}
-                Surge Zone
+                {activeIncidentId === 'florence_2018' ? 'Staleness Sectors' : 'Surge Zone'}
               </button>
             </div>
 
@@ -277,7 +257,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                   cursor: 'pointer'
                 }}
               >
-                All Features ({features.length})
+                All Features ({activeFeatures.length})
               </button>
               <button
                 onClick={() => setActiveFilter('shelters')}
@@ -528,6 +508,11 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
       {viewFormat === 'map' ? (
         rendererEngine === 'maplibre' ? (
           <MapLibreCanvas
+            key={`maplibre-${activeIncidentId}`}
+            incidentId={activeIncidentId}
+            center={mapConfig.center}
+            initialZoom={mapConfig.zoom}
+            stalenessCells={mapConfig.stalenessCells}
             features={filteredFeatures}
             selectedFeatureId={selectedFeatureId}
             onSelectFeature={onSelectFeature}
@@ -540,7 +525,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
             }}
             onZoomChange={(zoom) => {
               currentGisZoomRef.current = zoom;
-              setZoomLevel(Math.min(Math.max(1.0 + (zoom - 11.5) * 0.1, 0.85), 1.45));
+              setZoomLevel(Math.min(Math.max(1.0 + (zoom - mapConfig.zoom) * 0.1, 0.85), 1.45));
             }}
           />
         ) : (
@@ -584,7 +569,9 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
                     <StatusBadge status={pt.status} size="sm" />
                   </td>
                   <td className="mono" style={{ fontSize: '11px' }}>
-                    {pt.coordinates ? `${pt.coordinates[1].toFixed(3)}°N, ${pt.coordinates[0].toFixed(3)}°E` : 'Simulated'}
+                    {pt.coordinates
+                      ? `${Math.abs(pt.coordinates[1]).toFixed(3)}°${pt.coordinates[1] >= 0 ? 'N' : 'S'}, ${Math.abs(pt.coordinates[0]).toFixed(3)}°${pt.coordinates[0] >= 0 ? 'E' : 'W'}`
+                      : 'Simulated'}
                   </td>
                   <td style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                     {pt.details}
@@ -618,7 +605,7 @@ export const IllustrativeMapPanel: React.FC<IllustrativeMapPanelProps> = ({
             </span>
             {selectedFeature.coordinates && (
               <span className="mono" style={{ fontSize: '10px', color: 'var(--color-text-muted)' }}>
-                [{selectedFeature.coordinates[1]}°N, {selectedFeature.coordinates[0]}°E]
+                [{Math.abs(selectedFeature.coordinates[1]).toFixed(3)}°{selectedFeature.coordinates[1] >= 0 ? 'N' : 'S'}, {Math.abs(selectedFeature.coordinates[0]).toFixed(3)}°{selectedFeature.coordinates[0] >= 0 ? 'E' : 'W'}]
               </span>
             )}
           </div>

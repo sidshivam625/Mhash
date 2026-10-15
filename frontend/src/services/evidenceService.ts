@@ -1,5 +1,6 @@
 import { EvidenceRecord } from '../types/evidence';
 import { MOCK_EVIDENCE } from '../mocks/evidence.mock';
+import { getFlorenceEvidenceRecords } from '../components/evidence/map/incidentMapData';
 import { simulateNetworkDelay, ApiResponse } from './apiClient';
 
 export const evidenceService = {
@@ -7,7 +8,13 @@ export const evidenceService = {
     incidentId: string,
     replayCutoffAvailableAt?: string
   ): Promise<ApiResponse<EvidenceRecord[]>> {
-    let list = MOCK_EVIDENCE.filter((e) => e.incidentId === incidentId);
+    let list: EvidenceRecord[] = [];
+
+    if (incidentId === 'florence_2018') {
+      list = getFlorenceEvidenceRecords();
+    } else {
+      list = MOCK_EVIDENCE.filter((e) => e.incidentId === incidentId);
+    }
 
     // Strict temporal gating: if a replay cutoff is provided, NEVER show evidence with availableAt > cutoff
     if (replayCutoffAvailableAt) {
@@ -19,7 +26,11 @@ export const evidenceService = {
   },
 
   async getEvidenceById(id: string): Promise<ApiResponse<EvidenceRecord | null>> {
-    const item = MOCK_EVIDENCE.find((e) => e.id === id) || null;
+    let item = MOCK_EVIDENCE.find((e) => e.id === id) || null;
+    if (!item) {
+      const florenceRecords = getFlorenceEvidenceRecords();
+      item = florenceRecords.find((e) => e.id === id) || null;
+    }
     return simulateNetworkDelay(item);
   }
 };

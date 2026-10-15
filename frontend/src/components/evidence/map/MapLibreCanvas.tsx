@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapRendererProps, MapFeature, MapLayerMode } from './MapTypes';
 import { getBasemapStyle, TOHOKU_INUNDATION_SURGE_POLYGON, TOHOKU_ROUTE_R12_CORRIDOR } from './basemapStyles';
+import { createFlorenceStalenessGeoJson, MOCK_FLORENCE_STALENESS_CELLS } from './incidentMapData';
 import { useTheme } from '../../../app/context/ThemeContext';
 import { AlertTriangle, Info, RefreshCw } from 'lucide-react';
 
@@ -11,6 +12,8 @@ import { AlertTriangle, Info, RefreshCw } from 'lucide-react';
  *
  * Dedicated interactive GIS map renderer powered by MapLibre GL JS.
  * Conforms to the standard MapRendererProps interface so it can be swapped or tested modularly.
+ * Fully incident-aware: automatically adapts geographic center, zoom, bounds, markers,
+ * and vector layers (Tōhoku Inundation vs Hurricane Florence Staleness).
  */
 export const MapLibreCanvas: React.FC<MapRendererProps> = ({
   features,
@@ -21,7 +24,11 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
   height,
   onMapError,
   onControllerReady,
-  onZoomChange
+  onZoomChange,
+  incidentId = 'inc-tohk-01',
+  center,
+  initialZoom,
+  stalenessCells
 }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -38,9 +45,10 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
     lastBaseLayerRef.current = mapMode;
   }
 
-  // Default coordinate center: Tohoku coastal sector (Miyagi / Ishinomaki Bay)
-  const defaultCenter: [number, number] = [141.295, 38.425];
-  const defaultZoom = 11.5;
+  const isFlorence = incidentId === 'florence_2018';
+  // Coordinate centers per incident
+  const defaultCenter: [number, number] = center || (isFlorence ? [-77.4, 34.45] : [141.295, 38.425]);
+  const defaultZoom = initialZoom || (isFlorence ? 7.6 : 11.5);
 
   const getMarkerColor = (f: MapFeature) => {
     switch (f.severityLevel) {
@@ -56,75 +64,134 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
     }
   };
 
-  // Helper to ensure GeoJSON hazard and corridor layers exist and match active mode
+  // Helper to ensure GeoJSON hazard and corridor layers exist and match active mode and incident
   const ensureCustomLayers = useCallback((map: maplibregl.Map, currentMode: MapLayerMode) => {
     try {
-      if (!map.getSource('inundation-source')) {
-        map.addSource('inundation-source', {
-          type: 'geojson',
-          data: TOHOKU_INUNDATION_SURGE_POLYGON
-        });
-      }
+      if (!map.isStyleLoaded()) return;
 
-      const isSurgeActive = currentMode === 'inundation';
+      if (incidentId === 'florence_2018') {
+        // 1. Clean up Tohoku layers if present
+        if (map.getLayer('inundation-fill')) map.removeLayer('inundation-fill');
+        if (map.getLayer('inundation-outline')) map.removeLayer('inundation-outline');
+        if (map.getSource('inundation-source')) map.removeSource('inundation-source');
+        if (map.getLayer('route-line')) map.removeLayer('route-line');
+        if (map.getSource('route-source')) map.removeSource('route-source');
 
-      if (!map.getLayer('inundation-fill')) {
-        map.addLayer({
-          id: 'inundation-fill',
-          type: 'fill',
-          source: 'inundation-source',
-          paint: {
-            'fill-color': '#ef4444',
-            'fill-opacity': isSurgeActive ? 0.42 : 0.12
-          }
-        });
+        // 2. Add Florence Staleness Sector Polygon Layers
+        const geojsonData = createFlorenceStalenessGeoJson(stalenessCells || MOCK_FLORENCE_STALENESS_CELLS);
+        const existingSource = map.getSource('florence-staleness-source') as maplibregl.GeoJSONSource | undefined;
+        if (existingSource) {
+          existingSource.setData(geojsonData);
+        } else {
+          map.addSource('florence-staleness-source', {
+            type: 'geojson',
+            data: geojsonData
+          });
+        }
+
+        const isSurgeActive = currentMode === 'inundation';
+
+        if (!map.getLayer('florence-staleness-fills')) {
+          map.addLayer({
+            id: 'florence-staleness-fills',
+            type: 'fill',
+            source: 'florence-staleness-source',
+            paint: {
+              'fill-color': ['get', 'fillColor'],
+              'fill-opacity': isSurgeActive ? 0.55 : 0.32
+            }
+          });
+        } else {
+          map.setPaintProperty('florence-staleness-fills', 'fill-color', ['get', 'fillColor']);
+          map.setPaintProperty('florence-staleness-fills', 'fill-opacity', isSurgeActive ? 0.55 : 0.32);
+        }
+
+        if (!map.getLayer('florence-staleness-lines')) {
+          map.addLayer({
+            id: 'florence-staleness-lines',
+            type: 'line',
+            source: 'florence-staleness-source',
+            paint: {
+              'line-color': ['get', 'borderColor'],
+              'line-width': ['get', 'borderWidth'],
+              'line-dasharray': [3, 2]
+            }
+          });
+        }
       } else {
-        map.setPaintProperty('inundation-fill', 'fill-opacity', isSurgeActive ? 0.42 : 0.12);
-      }
+        // 1. Clean up Florence layers if present
+        if (map.getLayer('florence-staleness-fills')) map.removeLayer('florence-staleness-fills');
+        if (map.getLayer('florence-staleness-lines')) map.removeLayer('florence-staleness-lines');
+        if (map.getSource('florence-staleness-source')) map.removeSource('florence-staleness-source');
 
-      if (!map.getLayer('inundation-outline')) {
-        map.addLayer({
-          id: 'inundation-outline',
-          type: 'line',
-          source: 'inundation-source',
-          paint: {
-            'line-color': '#f87171',
-            'line-width': isSurgeActive ? 2.5 : 1.5,
-            'line-dasharray': [3, 2]
-          }
-        });
-      } else {
-        map.setPaintProperty('inundation-outline', 'line-width', isSurgeActive ? 2.5 : 1.5);
-      }
+        // 2. Add Tohoku Inundation Surge Polygon & Route R-12
+        if (!map.getSource('inundation-source')) {
+          map.addSource('inundation-source', {
+            type: 'geojson',
+            data: TOHOKU_INUNDATION_SURGE_POLYGON
+          });
+        }
 
-      if (!map.getSource('route-source')) {
-        map.addSource('route-source', {
-          type: 'geojson',
-          data: TOHOKU_ROUTE_R12_CORRIDOR
-        });
-      }
+        const isSurgeActive = currentMode === 'inundation';
 
-      if (!map.getLayer('route-line')) {
-        map.addLayer({
-          id: 'route-line',
-          type: 'line',
-          source: 'route-source',
-          paint: {
-            'line-color': '#38bdf8',
-            'line-width': 3,
-            'line-opacity': 0.85
-          }
-        });
-      }
+        if (!map.getLayer('inundation-fill')) {
+          map.addLayer({
+            id: 'inundation-fill',
+            type: 'fill',
+            source: 'inundation-source',
+            paint: {
+              'fill-color': '#ef4444',
+              'fill-opacity': isSurgeActive ? 0.42 : 0.12
+            }
+          });
+        } else {
+          map.setPaintProperty('inundation-fill', 'fill-opacity', isSurgeActive ? 0.42 : 0.12);
+        }
 
-      if (isSurgeActive) {
-        // Focus camera on Tohoku coastal surge zone
-        map.easeTo({ center: [141.31, 38.43], zoom: 11.6, duration: 600 });
+        if (!map.getLayer('inundation-outline')) {
+          map.addLayer({
+            id: 'inundation-outline',
+            type: 'line',
+            source: 'inundation-source',
+            paint: {
+              'line-color': '#f87171',
+              'line-width': isSurgeActive ? 2.5 : 1.5,
+              'line-dasharray': [3, 2]
+            }
+          });
+        } else {
+          map.setPaintProperty('inundation-outline', 'line-width', isSurgeActive ? 2.5 : 1.5);
+        }
+
+        if (!map.getSource('route-source')) {
+          map.addSource('route-source', {
+            type: 'geojson',
+            data: TOHOKU_ROUTE_R12_CORRIDOR
+          });
+        }
+
+        if (!map.getLayer('route-line')) {
+          map.addLayer({
+            id: 'route-line',
+            type: 'line',
+            source: 'route-source',
+            paint: {
+              'line-color': '#38bdf8',
+              'line-width': 3,
+              'line-opacity': 0.85
+            }
+          });
+        }
+
+        if (isSurgeActive) {
+          // Focus camera on Tohoku coastal surge zone
+          map.easeTo({ center: [141.31, 38.43], zoom: 11.6, duration: 600 });
+        }
       }
     } catch (e) {
       console.warn('Notice configuring GeoJSON layers:', e);
     }
-  }, []);
+  }, [incidentId, stalenessCells]);
 
   // 1. Initialize MapLibre instance
   useEffect(() => {
@@ -237,16 +304,29 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
     return () => {
       onControllerReady?.(null);
     };
-  }, [mapLoaded, onControllerReady]);
+  }, [mapLoaded, onControllerReady, defaultCenter, defaultZoom]);
 
-  // 4. React to zoomLevel prop when controller is not passed
+  // 4. Update camera and custom layers when incident context or center changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded) return;
+
+    map.flyTo({ center: defaultCenter, zoom: defaultZoom, duration: 500 });
+
+    if (map.isStyleLoaded()) {
+      ensureCustomLayers(map, mapMode);
+    }
+    renderMarkers();
+  }, [incidentId, defaultCenter, defaultZoom, mapLoaded, ensureCustomLayers, mapMode]);
+
+  // 5. React to zoomLevel prop when controller is not passed
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded || onControllerReady) return;
     map.zoomTo(defaultZoom * zoomLevel, { duration: 300 });
-  }, [zoomLevel, mapLoaded, onControllerReady]);
+  }, [zoomLevel, mapLoaded, onControllerReady, defaultZoom]);
 
-  // 4. Render and update interactive feature markers
+  // 6. Render and update interactive feature markers
   const renderMarkers = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -256,10 +336,12 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
     markersRef.current = [];
 
     features.forEach((f) => {
-      // If coordinates are missing, provide simulated placement within Tohoku bounds
+      // If coordinates are missing, provide simulated placement within active incident bounds
+      const fallbackLng = isFlorence ? -77.4 : 141.285;
+      const fallbackLat = isFlorence ? 34.45 : 38.42;
       const coords: [number, number] = f.coordinates || [
-        141.26 + (parseFloat(f.x) || 50) * 0.0012,
-        38.41 + (parseFloat(f.y) || 50) * 0.0008
+        fallbackLng + (parseFloat(f.x) || 50) * (isFlorence ? 0.008 : 0.0012) - (isFlorence ? 0.2 : 0.06),
+        fallbackLat + (parseFloat(f.y) || 50) * (isFlorence ? 0.006 : 0.0008) - (isFlorence ? 0.15 : 0.04)
       ];
 
       const isSelected = selectedFeatureId === f.id;
@@ -326,7 +408,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         onSelectFeature?.(f.id);
-        map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), 12), duration: 500 });
+        map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), isFlorence ? 9.5 : 12), duration: 500 });
       });
 
       const marker = new maplibregl.Marker({ element: el })
@@ -335,7 +417,7 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
 
       markersRef.current.push(marker);
     });
-  }, [features, selectedFeatureId, onSelectFeature]);
+  }, [features, selectedFeatureId, onSelectFeature, isFlorence, defaultCenter]);
 
   // Update markers whenever features or selection changes
   useEffect(() => {
@@ -437,13 +519,13 @@ export const MapLibreCanvas: React.FC<MapRendererProps> = ({
         }}
       >
         <span style={{ fontWeight: '600', color: 'var(--color-text-primary)' }}>
-          MapLibre GIS · Tohoku Coastal Sector (38.4°N, 141.3°E)
+          MapLibre GIS · {incidentId === 'florence_2018' ? 'Coastal North Carolina (34.5°N, 77.4°W)' : 'Tohoku Coastal Sector (38.4°N, 141.3°E)'}
         </span>
         <span style={{ fontSize: '10px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span>Basemap: {lastBaseLayerRef.current.toUpperCase()}</span>
           {mapMode === 'inundation' && (
             <span style={{ color: '#ef4444', fontWeight: '700' }}>
-              ● SURGE ZONE ACTIVE (+1.4m)
+              ● {incidentId === 'florence_2018' ? 'STALENESS SECTORS ACTIVE' : 'SURGE ZONE ACTIVE (+1.4m)'}
             </span>
           )}
           <span>· Features: {features.length}</span>

@@ -35,5 +35,9 @@ export interface MapRendererProps {
   onMapError?: (error: Error) => void;
   onControllerReady?: (controller: MapController | null) => void;
   onZoomChange?: (zoom: number) => void;
+  incidentId?: string;
+  center?: [number, number];
+  initialZoom?: number;
+  stalenessCells?: any[];
 }
 
