@@ -4,6 +4,7 @@ frontend/dist
 .env
 .env.*
 !.env.example
+**/*.local
 .data
 db/.tmp
 test-results

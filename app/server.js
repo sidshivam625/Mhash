@@ -7,10 +7,12 @@ import { HttpError, fail, object, str } from './validation.js';
 import { loadConfig } from './config.js';
 import { createAi } from './ai/index.js';
 import { PublicFeatures } from './features/public.js';
+import { Insight } from './features/insight.js';
 import { createLiveBridge } from './features/live.js';
 import { askText } from './features/ask.js';
 import { normalizeCode } from './features/cards.js';
 import { createStaticHandler } from './static.js';
+import { contentSecurityPolicy } from './csp.js';
 
 const secureEqual=(a,b)=>{ const x=Buffer.from(a),y=Buffer.from(b); return x.length===y.length && timingSafeEqual(x,y); };
 const WEB_ROOT=new URL('../frontend/dist/',import.meta.url);
@@ -20,9 +22,9 @@ const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumo
 // First stack frame of an unexpected error, so a 503 in the logs points at a line of code.
 const errorLocation=error=>error?.stack?.split('\n')[1]?.trim()??'';
 
-export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
+export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
   // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
-  const rate={write:40,login:10,read:120,ai:20,...rates};
+  const rate={write:40,login:10,read:120,ai:20,insight:30,...rates};
   const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot);
   let baseOrigin=origin,live=null;
   // Behind a load balancer the socket address is the balancer's. Only trust X-Forwarded-For when told to.
@@ -55,7 +57,7 @@ export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],
     // Some browsers do not treat 'self' as covering WebSockets, which the voice feature needs, so name this host explicitly.
     const host=/^[a-z0-9.:[\]-]+$/i.test(req.headers.host??'')?req.headers.host:'';
     const sockets=host?`ws://${host} wss://${host}`:'';
-    res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${sockets}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
+    res.setHeader('Content-Security-Policy',contentSecurityPolicy({sockets,mapHosts:cfg?.web.mapHosts}));
     res.setHeader('Cache-Control','no-store');
     const send=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
     try {
@@ -117,7 +119,7 @@ export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],
         }
       }
 
-      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks)$/);
+      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|insight\/(?:heatmap|timeline|decay))$/);
       if(match) {
         const [,key,action,job]=match;
         if(req.method==='GET' && action==='overview') {
@@ -139,6 +141,13 @@ export function createApp({workspace,features=null,ai=null,cfg=null,accounts=[],
         }
         if(req.method==='GET' && action==='sources') return send(200,await workspace.sources(key,user));
         if(req.method==='GET' && action==='checks') return send(200,await workspace.checks(key,user));
+        if(req.method==='GET' && insight && action.startsWith('insight/')) {
+          limit(req,'insight',rate.insight);
+          const q=name=>url.searchParams.get(name)||undefined,kind=action.slice('insight/'.length),asOf=q('as_of');
+          if(kind==='heatmap') return send(200,await insight.heatmap(key,{asOf,buckets:q('buckets')},user));
+          if(kind==='timeline') return send(200,await insight.timeline(key,{asOf,entity_key:q('entity_key'),variable_key:q('variable_key'),scope_key:q('scope_key')},user));
+          return send(200,await insight.decay(key,{asOf},user));
+        }
         if(req.method==='POST' && action==='observations') return send(201,await workspace.submit(key,await body(req),user));
         if(req.method==='POST' && action==='imports/preview') return send(201,await workspace.preview(key,await body(req),user));
         if(req.method==='POST' && job) { object(await body(req),[]);return send(200,await workspace.commit(key,job,user)); }
@@ -176,7 +185,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const ai=createAi(cfg,{onUsage});
   const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone,ai});
   const features=new PublicFeatures({workspace,db,cfg,ai});
-  const server=createApp({workspace,features,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy});
+  const insight=new Insight({workspace,db,cfg});
+  const server=createApp({workspace,features,insight,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy});
   const host=cfg.host;
   server.listen(port,host,()=>console.log(`FeelFree workspace: http://${host}:${port}  (AI: ${cfg.ai.provider}, voice: ${cfg.live.enabled?'on':'off'}, routes: ${cfg.routes.provider})`));
   const shutdown=()=>server.close(()=>db.close().then(()=>process.exit(0)));

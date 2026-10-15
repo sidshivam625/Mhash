@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react';
 import { AnalysisPage } from '@/features/analyst/AnalysisPage';
 import { EvidencePage } from '@/features/analyst/EvidencePage';
+import { InsightPage } from '@/features/insight/InsightPage';
 import { ImportsPage } from '@/features/analyst/ImportsPage';
 import { ReplayPage } from '@/features/analyst/ReplayPage';
 import { ReviewPage } from '@/features/analyst/ReviewPage';
@@ -23,6 +24,7 @@ export const PAGES: Record<string, ReactElement> = {
   '/following': <FollowingPage />,
   '/analysis': <AnalysisPage />,
   '/evidence': <EvidencePage />,
+  '/insight': <InsightPage />,
   '/review': <ReviewPage />,
   '/replay': <ReplayPage />,
   '/sources': <SourcesPage />,

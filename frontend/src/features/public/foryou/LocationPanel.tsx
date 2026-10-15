@@ -8,6 +8,7 @@ import { LoadingBlock } from '@/components/ui/LoadingBlock';
 import { Notice } from '@/components/ui/Notice';
 import { Panel } from '@/components/ui/Panel';
 import { distanceText, nearest, zonesContaining, type LngLat } from '@/lib/geo';
+import { followablePlaces } from '@/lib/placeChoices';
 import { plusCode } from '@/lib/plusCode';
 import { useReport } from '@/state/ReportContext';
 
@@ -53,8 +54,9 @@ function Result({ fix, view, onPin, onReport }: {
   onReport: (prefill: { entity_key: string; note: string }) => void;
 }) {
   const code = plusCode(fix.point[1], fix.point[0]);
-  const zones = zonesContaining(fix.point, view.places);
-  const near = nearest(fix.point, view.places, { max: 4 });
+  const followable = followablePlaces(view.places);
+  const zones = zonesContaining(fix.point, followable.filter(place => place.entity_type === 'evacuation_zone'));
+  const near = nearest(fix.point, followable, { max: 4 });
   return (
     <div className="stack">
       <p><strong>Plus Code:</strong> <span className="mono">{code}</span> <span className="hint">(accurate to about {Math.max(5, Math.round(fix.accuracy))} m)</span></p>
