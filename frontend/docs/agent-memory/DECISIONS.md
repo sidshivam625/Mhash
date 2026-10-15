@@ -51,3 +51,27 @@ This document records technical and architectural decisions, their rationales, c
 - [ ] Real backend auth format (Bearer token vs HttpOnly cookies).
 - [ ] Real-time updates mechanism (WebSockets vs SSE for live telemetry and task assignments).
 - [ ] Calibrated probability model definition (current mock scores are heuristic UI indices, not true probabilities).
+
+---
+
+## 2026-10-15 — Rebuilt on the real API
+
+### ADR-007: Replace the mock-driven prototype with a client of the real API
+The prototype's data model (statuses such as "supported", demo tasks, a role switcher) did not match the backend's
+evidence model (claims, freshness states, review states, knowledge cutoffs). Keeping mocks beside real data would have
+meant two sources of truth. The tokens and theme were kept; everything else now reads `../app` through one typed client.
+
+### ADR-008: Roles follow the server, and public observations are allowed
+The earlier rule "no public report submission" and "responders inherit all analyst screens" conflicted with the backend
+(public channel exists; responders are refused analyst endpoints). The silence card's "add what you can see" and
+location-first reporting also need public submission. Public observations are always `pending review`. Navigation now
+mirrors the server's permissions. This changes the previously approved role matrix and was made deliberately.
+
+### ADR-009: React Router and plain CSS files
+Real URLs are needed for deep links and the share-card page `/c/:code`, so `react-router-dom` was added. Styling moved
+from inline styles to CSS classes over the tokens: readable JSX, one place to restyle, and compatible with the server's
+strict Content-Security-Policy.
+
+### ADR-010: The device remembers little, and says so
+Pinned places, the "last looked" time, drafts and a log of sent observations live in `localStorage`, per incident. The
+server never receives pins. The app works (without remembering) when storage is unavailable.

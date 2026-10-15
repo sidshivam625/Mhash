@@ -1,0 +1,20 @@
+{
+  "structured_density": 0.35,
+  "unstructured_density": 0.2,
+  "err_stale": 0.15,
+  "err_citizen": 0.2,
+  "err_social": 0.4,
+  "review_rate": 0.15,
+  "outages": [
+    {
+      "source": "official",
+      "from_frac": 0.35,
+      "to_frac": 0.7
+    },
+    {
+      "source": "facility",
+      "from_frac": 0.5,
+      "to_frac": 0.8
+    }
+  ]
+}

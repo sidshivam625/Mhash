@@ -98,7 +98,6 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
         whiteSpace: 'nowrap',
         lineHeight: 1.2
       }}
-      role="status"
     >
       <IconComponent size={isSmall ? 11 : 13} aria-hidden="true" />
       <span>{displayLabel}</span>

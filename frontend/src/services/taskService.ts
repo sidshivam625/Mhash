@@ -26,7 +26,8 @@ export const taskService = {
   async updateTaskStatus(taskId: string, status: VerificationTask['status']): Promise<ApiResponse<VerificationTask | null>> {
     const idx = tasksDatabase.findIndex((t) => t.id === taskId);
     if (idx === -1) return simulateNetworkDelay(null);
-    tasksDatabase[idx] = { ...tasksDatabase[idx], status };
-    return simulateNetworkDelay(tasksDatabase[idx]);
+    const updated = { ...tasksDatabase[idx], status } as VerificationTask;
+    tasksDatabase[idx] = updated;
+    return simulateNetworkDelay(updated);
   }
 };
