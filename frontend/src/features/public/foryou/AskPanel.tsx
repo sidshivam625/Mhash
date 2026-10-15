@@ -54,14 +54,14 @@ export function AskPanel({ features }: { features: Features }) {
   const [answer, setAnswer] = useState<AskResult | null>(null);
   const [error, setError] = useState('');
 
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    if (!question.trim()) return;
+  async function submit(text: string) {
+    if (!text.trim()) return;
     setBusy(true); setError('');
-    try { setAnswer(await publicApi.ask(incident_key, question, language)); }
+    try { setAnswer(await publicApi.ask(incident_key, text, language)); }
     catch (e) { setAnswer(null); setError(e instanceof Error ? e.message : t('Could not answer.')); }
     finally { setBusy(false); }
   }
+  const ask = (event: FormEvent) => { event.preventDefault(); void submit(question); };
 
   const modelAnswers = features.ai.connected && features.ai.public_content;
   return (
@@ -77,7 +77,18 @@ export function AskPanel({ features }: { features: Features }) {
           <Button type="submit" variant="primary" disabled={busy || !question.trim()}>{t(busy ? 'Looking…' : 'Ask')}</Button>
         </form>
         {error && <Notice tone="error">{error}</Notice>}
-        {answer && (
+        {answer?.unsupported && (
+          <div className="stack">
+            {/* The server's own words, which also say what can be asked. Chips ask a supported question in one tap. */}
+            <Notice tone="info">{answer.answer}</Notice>
+            {answer.suggestions && answer.suggestions.length > 0 && (
+              <div className="row">
+                {answer.suggestions.map(s => <button key={s} type="button" className="btn btn--sm" disabled={busy} onClick={() => { setQuestion(s); void submit(s); }}>{s}</button>)}
+              </div>
+            )}
+          </div>
+        )}
+        {answer && !answer.unsupported && (
           <div className="stack">
             <p className="lede">{answer.answer}</p>
             <TranslationNote translated={answer.translated} />

@@ -170,6 +170,15 @@ try {
   assert.equal((await req(pub+'explain',{entity_key:'nope',variable_key:'accessibility'})).status,404);
   const brief=await req(pub+'brief',{places:['road-r12'],since:'2026-10-14T07:00:00Z'});assert.equal(brief.status,200);assert.match(brief.data.text,/road|Road/i);
   const ask=await req(pub+'ask',{question:'What is the status of Shelter A (fictional)?'});assert.equal(ask.status,200);assert.equal(ask.data.mode,'rules');assert.match(ask.data.answer,/Shelter A/);
+  // bug #136: four different questions used to return the same generic attention list. Against the real data, each must now be answered by its own lookup.
+  const asked=async q=>(await req(pub+'ask',{question:q})).data;
+  const shelterQ=await asked('Where is the nearest public shelter?'),riverQ=await asked('What is the latest river trend?');
+  const conflictQ=await asked('Which reports conflict about whether Road R12 is open or blocked?'),otherQ=await asked('Is the parliament wearing Jones?');
+  assert.deepEqual(shelterQ.calls,['list_places']);assert(shelterQ.lines.some(l=>/do not know where you are/.test(l)));assert(shelterQ.lines.some(l=>/Shelter A/.test(l)));assert(!shelterQ.lines.some(l=>/River gauge|Road R12/.test(l)));
+  assert.deepEqual(riverQ.calls,['list_places']);assert(riverQ.lines.some(l=>/River gauge 1/.test(l)));assert(!riverQ.lines.some(l=>/Shelter A|Road R12/.test(l)));
+  assert.deepEqual(conflictQ.calls,['compare_reports']);assert(conflictQ.lines.some(l=>/Road R12/.test(l)&&/(versus|no reports that disagree)/.test(l)));assert(!conflictQ.lines.some(l=>/Shelter A|River gauge/.test(l)));
+  assert.equal(otherQ.unsupported,true);assert.deepEqual(otherQ.calls,[]);assert.deepEqual(otherQ.lines,[]);assert.match(otherQ.answer,/cannot answer that from the evidence/);assert(otherQ.suggestions.length>=4);
+  assert.equal(new Set([shelterQ,riverQ,conflictQ,otherQ].map(r=>r.answer)).size,4);ok('Ask answers shelter, river, conflict and unsupported questions differently, and says so when it cannot answer');
   ok('explainWhy, briefMe and ask answer from evidence with no model connected');
   const sil=await req(pub+'silence');assert.equal(sil.status,200);assert(Array.isArray(sil.data.silent)&&Array.isArray(sil.data.feeds));
   assert(sil.data.silent.some(s=>s.cause==='never_reported'));ok('silenceCard lists never-reported properties and names the cause');

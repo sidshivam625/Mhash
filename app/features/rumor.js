@@ -10,16 +10,22 @@ import { normalizeTime, fmtWhen, agoText } from './time.js';
 const GENERIC = new Set(['road', 'rd', 'village', 'district', 'zone', 'shelter', 'camp', 'town', 'port', 'bridge', 'highway', 'river', 'gauge', 'the']);
 const norm = s => String(s ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
+// A place is often named in the registry with a label in brackets, "Road R12 (fictional)", and people never type the label. Compare against the
+// name with and without it, and let a short code that contains a digit ("R12") be a distinctive word.
+const bare = name => norm(String(name ?? '').replace(/\([^)]*\)/g, ' '));
+const distinctive = w => (w.length >= 4 || (w.length >= 3 && /\d/.test(w))) && !GENERIC.has(w);
+
 export function matchEntity(text, entities) {
   const t = ` ${norm(text)} `;
   let best = null;
   for (const e of entities) {
-    const n = norm(e.name);
-    if (n && t.includes(` ${n} `) && (!best || n.length > best.len)) best = { entity: e, len: n.length };
+    for (const n of new Set([norm(e.name), bare(e.name)])) {
+      if (n && t.includes(` ${n} `) && (!best || n.length > best.len)) best = { entity: e, len: n.length };
+    }
   }
   if (best) return best.entity;
   // "Bridge Road" written as "bridge rd" or just its distinctive word, accepted only when that word is unique
-  const hits = entities.filter(e => norm(e.name).split(' ').some(w => w.length >= 4 && !GENERIC.has(w) && t.includes(` ${w} `)));
+  const hits = entities.filter(e => bare(e.name).split(' ').some(w => distinctive(w) && t.includes(` ${w} `)));
   return hits.length === 1 ? hits[0] : null;
 }
 
