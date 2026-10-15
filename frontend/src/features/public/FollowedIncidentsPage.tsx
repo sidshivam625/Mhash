@@ -27,19 +27,19 @@ export const FollowedIncidentsPage: React.FC<FollowedIncidentsPageProps> = ({ on
       <div
         style={{
           padding: 'var(--space-3) var(--space-4)',
-          backgroundColor: '#eff6ff',
-          border: '1px solid #bfdbfe',
+          backgroundColor: 'var(--color-bg-surface-elevated)',
+          border: '1px solid var(--color-border)',
           borderRadius: 'var(--radius-md)',
-          color: '#1e40af',
-          fontSize: 'var(--font-size-sm)',
+          color: 'var(--color-text-secondary)',
+          fontSize: 'var(--font-size-xs)',
           display: 'flex',
           gap: 'var(--space-3)',
           alignItems: 'center'
         }}
       >
-        <Info size={18} style={{ flexShrink: 0 }} />
+        <Info size={16} style={{ color: 'var(--color-accent-primary)', flexShrink: 0 }} />
         <div>
-          <strong>Local Session Only:</strong> Watchlist preferences are held in client state. Push notifications and SMS alerts require future backend subscription endpoints.
+          <strong>Local Prototype Watchlist:</strong> Incident following is preserved in local browser state only. Remote push notifications, SMS alerts, and automated bulletin emails are not active and require future backend notification services.
         </div>
       </div>
 

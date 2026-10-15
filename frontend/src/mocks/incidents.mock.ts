@@ -26,5 +26,19 @@ export const MOCK_INCIDENTS: Incident[] = [
     officialSourcesCount: 3,
     openTasksCount: 4,
     isFollowed: false
+  },
+  {
+    id: 'florence_2018',
+    title: 'Hurricane Florence (2018) Multi-Source Coastal Archive',
+    hazardType: 'Hurricane, Storm Surge & Riverine Flood',
+    region: 'Coastal North & South Carolina (Cape Fear / New Bern)',
+    lifecycle: 'historical_replay',
+    startedAt: '2018-09-12T18:00:00Z',
+    lastUpdatedAt: '2018-09-14T12:00:00Z',
+    summary: 'Public downloaded demonstration archive showing multi-source timelines (NOAA NHC, USGS, NCDOT, NCEM), decay curves, and staleness heatmaps under strict causal cutoff.',
+    officialSourcesCount: 5,
+    openTasksCount: 6,
+    isFollowed: true
   }
 ];
+

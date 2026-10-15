@@ -3,10 +3,13 @@ import { useIncident } from '../../app/context/IncidentContext';
 import { evidenceService } from '../../services/evidenceService';
 import { EvidenceRecord } from '../../types/evidence';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { RotateCcw, FastForward, CheckSquare, Square } from 'lucide-react';
+import { RotateCcw, FastForward, CheckSquare, Square, Layers, Sparkles } from 'lucide-react';
+import { FlorenceDemonstrationPage } from './FlorenceDemonstrationPage';
+import { IllustrativeMapPanel, MOCK_MAP_FEATURES } from '../../components/evidence/IllustrativeMapPanel';
+
 
 export const ReplayEvaluationPage: React.FC = () => {
-  const { selectedIncidentId } = useIncident();
+  const { selectedIncidentId, setSelectedIncidentId } = useIncident();
 
   // Slider step from 0 to 6, corresponding to 5-minute increments starting at 10:00 UTC
   // 0: 10:00, 1: 10:05, 2: 10:10, 3: 10:20, 4: 10:25, 5: 10:30, 6: 10:35
@@ -20,9 +23,11 @@ export const ReplayEvaluationPage: React.FC = () => {
     '2026-10-14T10:35:00Z'
   ];
 
+  const isFlorence = selectedIncidentId === 'florence_2018';
   const [stepIndex, setStepIndex] = useState(3); // Default at 10:20 UTC
   const [evidenceAtReplay, setEvidenceAtReplay] = useState<EvidenceRecord[]>([]);
   const [allEvidence, setAllEvidence] = useState<EvidenceRecord[]>([]);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<string | null>(null);
 
   const currentReplayTime = timeSteps[stepIndex];
   const formattedReplayTime = new Date(currentReplayTime).toUTCString().slice(17, 22) + ' UTC';
@@ -49,6 +54,12 @@ export const ReplayEvaluationPage: React.FC = () => {
     setStepIndex(0);
   };
 
+  // Filter Tohoku map features based on chronologically revealed evidence
+  const revealedIds = new Set(evidenceAtReplay.map((e) => e.id));
+  const tohkMapFeatures = MOCK_MAP_FEATURES.filter(
+    (f) => f.id === 'unit-4-pos' || revealedIds.has(f.id)
+  );
+
   // Evaluation checklist state
   const [checklist, setChecklist] = useState<Record<string, boolean>>({
     leakage: true,
@@ -64,13 +75,46 @@ export const ReplayEvaluationPage: React.FC = () => {
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
-        <div>
-          <div style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-accent-blue)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-            Analyst Workspace · Evaluation & Benchmarking
-          </div>
-          <h1 style={{ fontSize: 'var(--font-size-2xl)', marginTop: '4px' }}>Historical Replay & Temporal Scrubber</h1>
+      {/* Dataset Selection Tabs */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 'var(--space-2)',
+          borderBottom: '1px solid var(--color-border)',
+          paddingBottom: 'var(--space-2)'
+        }}
+      >
+        <button
+          className={`btn btn-sm ${isFlorence ? 'btn-primary' : ''}`}
+          onClick={() => setSelectedIncidentId('florence_2018')}
+          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Sparkles size={14} />
+          <span>Objective 4: Hurricane Florence Real Multi-Source Archive</span>
+        </button>
+
+        <button
+          className={`btn btn-sm ${!isFlorence ? 'btn-primary' : ''}`}
+          onClick={() => setSelectedIncidentId('inc-tohk-01')}
+          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+        >
+          <Layers size={14} />
+          <span>Tohoku Baseline Evaluation</span>
+        </button>
+      </div>
+
+      {isFlorence ? (
+        <FlorenceDemonstrationPage key="florence-demonstration" />
+      ) : (
+        <>
+          {/* Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+            <div>
+              <div style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-bold)', color: 'var(--color-accent-blue)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                Analyst Workspace · Evaluation & Benchmarking
+              </div>
+              <h1 style={{ fontSize: 'var(--font-size-2xl)', marginTop: '4px' }}>Historical Replay & Temporal Scrubber</h1>
+
           <p style={{ color: 'var(--color-text-secondary)', marginTop: '4px', maxWidth: '780px' }}>
             Inspect system state and knowledge at any past timestamp. Strict causal cutoff guarantees models and analysts cannot access evidence before its platform ingestion timestamp (<code>available_at</code>).
           </p>
@@ -166,6 +210,42 @@ export const ReplayEvaluationPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Tohoku Geographic Extent & Evidence Map */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+              <h2 className="card-title">Tōhoku Coastal Sector MapLibre GIS Viewport</h2>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  padding: '2px 6px',
+                  borderRadius: 'var(--radius-xs)',
+                  backgroundColor: 'var(--color-accent-blue-subtle)',
+                  color: 'var(--color-accent-blue)',
+                  border: '1px solid var(--color-border)'
+                }}
+              >
+                JAPAN EXTENT · [141.295°E, 38.425°N]
+              </span>
+            </div>
+            <p className="card-subtitle">
+              Baseline disaster intelligence map showing Miyagi / Ishinomaki Bay inundation extent, Route R-12 access corridor, and field observations.
+            </p>
+          </div>
+        </div>
+        <div className="card-body">
+          <IllustrativeMapPanel
+            key={`tohk-japan-map-${selectedIncidentId}`}
+            height="440px"
+            features={tohkMapFeatures}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={(id) => setSelectedFeatureId(id)}
+          />
+        </div>
+      </div>
+
       {/* Grid: Revealed Records at Cutoff & Rigor Checklist */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(340px, 1fr)', gap: 'var(--space-5)' }}>
         {/* Revealed Evidence Table */}
@@ -182,13 +262,16 @@ export const ReplayEvaluationPage: React.FC = () => {
                 {evidenceAtReplay.map((e) => (
                   <div
                     key={e.id}
+                    onClick={() => setSelectedFeatureId(e.id)}
                     style={{
                       padding: 'var(--space-3)',
-                      border: '1px solid var(--color-border)',
+                      border: selectedFeatureId === e.id ? '2px solid var(--color-accent-blue)' : '1px solid var(--color-border)',
+                      backgroundColor: selectedFeatureId === e.id ? 'var(--color-accent-blue-subtle)' : 'transparent',
                       borderRadius: 'var(--radius-md)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '4px'
+                      gap: '4px',
+                      cursor: 'pointer'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -280,6 +363,9 @@ export const ReplayEvaluationPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </>
+  )}
+</div>
   );
 };
+

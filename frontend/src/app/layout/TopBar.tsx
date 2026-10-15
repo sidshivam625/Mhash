@@ -13,6 +13,7 @@ export const TopBar: React.FC = () => {
 
   return (
     <header
+      className="app-topbar"
       style={{
         height: 'var(--header-height)',
         backgroundColor: 'var(--color-bg-surface)',
@@ -31,64 +32,63 @@ export const TopBar: React.FC = () => {
       }}
     >
       {/* Brand & System Status */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', minWidth: '240px' }}>
+      <div className="app-topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', minWidth: '220px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-md)',
-              background: 'linear-gradient(135deg, #0f766e, #0284c7)',
+              width: '36px',
+              height: '36px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--color-accent-primary)',
               display: 'grid',
               placeItems: 'center',
-              color: '#ffffff',
-              boxShadow: '0 2px 10px rgba(0, 229, 201, 0.3)'
+              color: '#070d17',
+              boxShadow: 'var(--shadow-xs)'
             }}
             aria-hidden="true"
           >
-            <Shield size={22} />
+            <Shield size={20} />
           </div>
           <div>
-            <div style={{ fontSize: 'var(--font-size-md)', fontWeight: 'var(--font-weight-black)', letterSpacing: '0.08em', color: 'var(--color-text-primary)' }}>
+            <div style={{ fontSize: 'var(--font-size-md)', fontWeight: '700', letterSpacing: '0.04em', color: 'var(--color-text-primary)' }}>
               SIGNAL
             </div>
-            <div style={{ fontSize: 'var(--font-size-2xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-              Disaster Trust Center
+            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', letterSpacing: '0.04em' }}>
+              Disaster Information Trust System
             </div>
           </div>
         </div>
 
-        {/* Live Operational Status Pill */}
+        {/* Live Operational Status Pill (Calm & restrained) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '3px 10px',
-            borderRadius: 'var(--radius-full)',
+            padding: '3px 9px',
+            borderRadius: 'var(--radius-sm)',
             backgroundColor: 'var(--status-supported-bg)',
             border: '1px solid var(--status-supported-border)',
             color: 'var(--status-supported-text)',
             fontSize: 'var(--font-size-xs)',
-            fontWeight: 'var(--font-weight-bold)',
+            fontWeight: '600',
             whiteSpace: 'nowrap'
           }}
         >
           <span
             style={{
-              width: '7px',
-              height: '7px',
+              width: '6px',
+              height: '6px',
               borderRadius: '50%',
               backgroundColor: 'currentColor'
             }}
-            className="radar-ping"
           />
           <span>OPERATIONAL</span>
         </div>
       </div>
 
       {/* Center Context & Incident Selector & Weather/Telemetry Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flex: 1, justifyContent: 'center', maxWidth: '780px' }}>
+      <div className="app-topbar-center" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flex: 1, justifyContent: 'center', maxWidth: '780px' }}>
         {/* Incident Select Dropdown */}
         <div style={{ position: 'relative', width: '100%', maxWidth: '380px' }}>
           <select
@@ -119,6 +119,7 @@ export const TopBar: React.FC = () => {
 
         {/* Inundation / Weather Telemetry Pill with dynamic Incident context */}
         <div
+          className="topbar-telemetry-pill"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -138,6 +139,7 @@ export const TopBar: React.FC = () => {
 
         {/* Mock Fixture Notice Badge */}
         <span
+          className="topbar-mock-badge"
           style={{
             backgroundColor: 'var(--status-ageing-bg)',
             border: '1px solid var(--status-ageing-border)',
@@ -158,7 +160,7 @@ export const TopBar: React.FC = () => {
       </div>
 
       {/* Right User, Theme Switcher & Active Role */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+      <div className="app-topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
         {/* 3-Mode Theme Selector: Light, Dark, System */}
         <div
           style={{
