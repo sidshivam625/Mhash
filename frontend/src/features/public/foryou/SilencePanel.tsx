@@ -25,35 +25,35 @@ const SHOWN = 8;
 
 export function SilencePanel() {
   const { incident_key } = useRequiredIncident();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const { openReport } = useReport();
   const result = useAsync(signal => publicApi.silence(incident_key, language, signal), [incident_key, language]);
 
-  if (result.error) return <Panel title="Places nobody is reporting on"><ErrorState message={result.error.message} onRetry={result.reload} /></Panel>;
+  if (result.error) return <Panel title={t('Places nobody is reporting on')}><ErrorState message={result.error.message} onRetry={result.reload} /></Panel>;
   const data = result.data;
   const quietFeeds = data?.feeds.filter(f => f.status !== 'active') ?? [];
 
   return (
-    <Panel eyebrow="WHERE IT IS QUIET" title="Places nobody is reporting on"
-      subtitle="Silence is not good news. A place can be quiet because nothing is happening, because nobody is looking, or because a feed stopped.">
+    <Panel eyebrow={t('WHERE IT IS QUIET')} title={t('Places nobody is reporting on')}
+      subtitle={t('Silence is not good news. A place can be quiet because nothing is happening, because nobody is looking, or because a feed stopped.')}>
       {!data ? <LoadingBlock /> : (
         <div className="stack">
           {quietFeeds.length > 0 && (
-            <Notice tone="error" title="Feeds that have gone quiet">
-              {quietFeeds.map(f => `${f.source} (last report ${formatWhen(f.last_received_at, data.time_zone, data.now)})`).join('; ')}
+            <Notice tone="error" title={t('Feeds that have gone quiet')}>
+              {quietFeeds.map(f => `${f.source} (${t('last report')} ${formatWhen(f.last_received_at, data.time_zone, data.now)})`).join('; ')}
             </Notice>
           )}
-          {!data.silent.length && <EmptyState title="Nothing unusually quiet">No place is unusually silent right now.</EmptyState>}
+          {!data.silent.length && <EmptyState title={t('Nothing unusually quiet')}>{t('No place is unusually silent right now.')}</EmptyState>}
           <ul className="silence-list">
             {data.silent.slice(0, SHOWN).map(place => (
               <li key={place.id}>
-                <Badge tone={CAUSE[place.cause].tone} small>{CAUSE[place.cause].label}</Badge>
+                <Badge tone={CAUSE[place.cause].tone} small>{t(CAUSE[place.cause].label as Parameters<typeof t>[0])}</Badge>
                 <p>{place.text}</p>
-                {place.contribute && <Button small onClick={() => openReport(place.contribute ?? {})}>Add what you can see</Button>}
+                {place.contribute && <Button small onClick={() => openReport(place.contribute ?? {})}>{t('Add what you can see')}</Button>}
               </li>
             ))}
           </ul>
-          {data.total > SHOWN && <p className="hint">{data.total - SHOWN} more not shown.</p>}
+          {data.total > SHOWN && <p className="hint">{t('{count} more not shown.', { count: data.total - SHOWN })}</p>}
           <TranslationNote translated={data.translated} />
         </div>
       )}

@@ -21,6 +21,14 @@ test('places are matched by full name, or by a distinctive unique word', () => {
   assert.equal(matchEntity('Rangapani is being evacuated', entities).entity_key, 'zone-1');
 });
 
+test('a place is found without its bracketed label, and a short code with a digit counts as a distinctive word', () => {
+  const named = [{ entity_key: 'road-r12', name: 'Road R12 (fictional)', entity_type: 'road' }, { entity_key: 'shelter-a', name: 'Shelter A (fictional)', entity_type: 'shelter' }];
+  assert.equal(matchEntity('Is Road R12 open?', named).entity_key, 'road-r12');
+  assert.equal(matchEntity('what about r12', named).entity_key, 'road-r12');
+  assert.equal(matchEntity('the label alone matches nothing: fictional', named), null);       // "fictional" is in every name, so it names no place
+  assert.equal(matchEntity('the road is closed', named), null);
+});
+
 test('rule-based reading finds place, property and value, and only for tracked properties', () => {
   const c = extractClaimsLocal('URGENT forward: Bridge Road is closed since 10:15. Govt School Shelter is full. 40 beds left at Govt School Shelter.', { entities, tracked });
   assert.deepEqual(c.map(x => [x.entity_key, x.variable_key, x.value]), [['road-1', 'accessibility', 'blocked'], ['shel-1', 'operational_status', 'full_intake_paused'], ['shel-1', 'capacity_remaining', 40]]);

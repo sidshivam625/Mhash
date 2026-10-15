@@ -40,7 +40,7 @@ test('audio flows both ways; tools run on the server; a bad spoken answer is fla
   const r = await rig();
   const { ws, frames } = await r.connect();
   await until(() => frames.some(f => f.type === 'ready'));
-  assert.match(r.seen.system, /Speak in Hindi/); assert.equal(r.seen.tools.length, 5);
+  assert.match(r.seen.system, /Speak in Hindi/); assert.equal(r.seen.tools.length, 7);          // the voice assistant shares the Ask tools, including list_places and compare_reports
   ws.send(Buffer.from([1, 2, 3, 4]));
   await until(() => r.seen.audio.length === 1); assert.deepEqual([...r.seen.audio[0]], [1, 2, 3, 4]);
   r.seen.emit({ type: 'audio', data: Buffer.from([9, 9]), sampleRate: 24000 });

@@ -67,6 +67,13 @@ describe('endpoint payloads', () => {
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('/api/incidents/inc-1/changes?since=2026-10-14T07%3A00%3A00Z&lang=ja&places=a%2Cb');
   });
 
+  it.each(['en', 'hi', 'kn', 'ja'] as const)('keeps the %s language on translated change requests', async language => {
+    const fetchMock = mockFetch({ body: { translated: language !== 'en' } });
+    const result = await publicApi.changes('inc-1', '2026-10-14T07:00:00Z', language);
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain(`lang=${language}`);
+    expect(result.translated).toBe(language !== 'en');
+  });
+
   it('overview omits as_of when looking at now and encodes incident keys', async () => {
     const fetchMock = mockFetch({ body: {} });
     await workspaceApi.overview('sim flood/1');

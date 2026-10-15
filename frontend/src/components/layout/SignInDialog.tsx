@@ -1,6 +1,7 @@
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { useSession } from '@/state/SessionContext';
+import { useLanguage } from '@/state/LanguageContext';
 
 /**
  * Staff sign in with a Google account. The button is an ordinary link to the server, which sends the browser to Google
@@ -9,22 +10,23 @@ import { useSession } from '@/state/SessionContext';
  */
 export function SignInDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { authMode } = useSession();
+  const { t } = useLanguage();
 
   return (
-    <Dialog open={open} onClose={onClose} title="Staff sign-in" subtitle="For analysts and first-hand responders. Everyone else can use the app without signing in.">
+    <Dialog open={open} onClose={onClose} title={t('Staff sign-in')} subtitle={t('For analysts and first-hand responders. Everyone else can use the app without signing in.')}>
       <div className="stack">
         {authMode === 'google' ? (
           <>
-            <p className="muted">Use the Google account your organisation registered. You will come back here signed in.</p>
+            <p className="muted">{t('Use the Google account your organisation registered. You will come back here signed in.')}</p>
             <a className="btn" href="/api/auth/google/start" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, justifyContent: 'center' }}>
-              <GoogleMark /> Continue with Google
+              <GoogleMark /> {t('Continue with Google')}
             </a>
-            <p className="muted">If your account is not on the staff list you will be told so. Ask an administrator to add your e-mail address.</p>
+            <p className="muted">{t('If your account is not on the staff list you will be told so. Ask an administrator to add your e-mail address.')}</p>
           </>
         ) : (
-          <p className="muted">Staff sign-in is not set up on this site yet, so staff screens are closed. Public pages work without signing in.</p>
+          <p className="muted">{t('Staff sign-in is not set up on this site yet, so staff screens are closed. Public pages work without signing in.')}</p>
         )}
-        <div className="row row--end"><Button onClick={onClose}>Close</Button></div>
+        <div className="row row--end"><Button onClick={onClose}>{t('Close')}</Button></div>
       </div>
     </Dialog>
   );

@@ -20,6 +20,7 @@ const SEGMENT_TONE: Record<RouteResult['segments'][number]['status'], Tone> = { 
 const SEGMENT_LABEL = { open: 'Reported open', restricted: 'Restricted', closed: 'Reported closed', other: 'Reported', no_report: 'No report' } as const;
 
 function RouteResultView({ route }: { route: RouteResult }) {
+  const { t } = useLanguage();
   return (
     <div className="stack">
       <h3>{route.from} → {route.to}</h3>
@@ -27,15 +28,15 @@ function RouteResultView({ route }: { route: RouteResult }) {
       <ul className="plain-list">{route.lines.map(line => <li key={line}>{line}</li>)}</ul>
       {route.destination.length > 0 && (
         <>
-          <h4>The shelter</h4>
+          <h4>{t('The shelter')}</h4>
           <ul className="plain-list">{route.destination.map(d => <li key={d.text}>{d.text}</li>)}</ul>
         </>
       )}
       <DataTable rows={route.segments} rowKey={s => s.entity_key} columns={[
-        { header: 'Road', render: s => s.name },
-        { header: 'Newest report', render: s => <Badge tone={SEGMENT_TONE[s.status]} small>{SEGMENT_LABEL[s.status]}</Badge> },
-        { header: 'Reported', render: s => (s.observed_end ? formatWhen(s.observed_end, route.time_zone, route.now) : '—') },
-        { header: 'Age', render: s => (s.age_seconds === null ? '—' : formatAgo(s.age_seconds)) }
+        { header: t('Road'), render: s => s.name },
+        { header: t('Newest report'), render: s => <Badge tone={SEGMENT_TONE[s.status]} small>{s.status === 'other' ? t('Reported') : t(SEGMENT_LABEL[s.status])}</Badge> },
+        { header: t('Reported'), render: s => (s.observed_end ? formatWhen(s.observed_end, route.time_zone, route.now) : '—') },
+        { header: t('Age'), render: s => (s.age_seconds === null ? '—' : formatAgo(s.age_seconds)) }
       ]} />
       <p className="hint">{route.note}</p>
       <TranslationNote translated={route.translated} />
@@ -45,29 +46,29 @@ function RouteResultView({ route }: { route: RouteResult }) {
 
 export function RoutePanel() {
   const { incident_key } = useRequiredIncident();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const options = useAsync(signal => publicApi.routeOptions(incident_key, signal), [incident_key]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [request, setRequest] = useState<{ from: string; to: string } | null>(null);
   const route = useAsync(async () => (request ? publicApi.route(incident_key, request.from, request.to, language) : null), [incident_key, request?.from, request?.to, language]);
 
-  if (options.error) return <Panel title="Route to a shelter"><ErrorState message={options.error.message} onRetry={options.reload} /></Panel>;
+  if (options.error) return <Panel title={t('Route to a shelter')}><ErrorState message={options.error.message} onRetry={options.reload} /></Panel>;
   const choices = options.data?.options;
   const start = from || choices?.from[0]?.entity_key || '', destination = to || choices?.to[0]?.entity_key || '';
 
   return (
-    <Panel eyebrow="ROUTE TO A SHELTER" title="How old is the evidence on the way?">
+    <Panel eyebrow={t('ROUTE TO A SHELTER')} title={t('How old is the evidence on the way?')}>
       {!choices ? <LoadingBlock /> : !choices.from.length || !choices.to.length
-        ? <p className="hint">This incident has no zones and shelters to route between.</p>
+        ? <p className="hint">{t('This incident has no zones and shelters to route between.')}</p>
         : (
           <div className="stack">
             <div className="grid-2">
-              <Field label="From"><select className="select" value={start} onChange={e => setFrom(e.target.value)}>{choices.from.map(o => <option key={o.entity_key} value={o.entity_key}>{o.name}</option>)}</select></Field>
-              <Field label="To"><select className="select" value={destination} onChange={e => setTo(e.target.value)}>{choices.to.map(o => <option key={o.entity_key} value={o.entity_key}>{o.name}</option>)}</select></Field>
+              <Field label={t('From')}><select className="select" value={start} onChange={e => setFrom(e.target.value)}>{choices.from.map(o => <option key={o.entity_key} value={o.entity_key}>{o.name}</option>)}</select></Field>
+              <Field label={t('To')}><select className="select" value={destination} onChange={e => setTo(e.target.value)}>{choices.to.map(o => <option key={o.entity_key} value={o.entity_key}>{o.name}</option>)}</select></Field>
             </div>
-            <div><Button variant="primary" onClick={() => setRequest({ from: start, to: destination })}>Check this route</Button></div>
-            {request && route.loading && !route.data && <LoadingBlock label="Checking the roads…" />}
+            <div><Button variant="primary" onClick={() => setRequest({ from: start, to: destination })}>{t('Check this route')}</Button></div>
+            {request && route.loading && !route.data && <LoadingBlock label={t('Checking the roads…')} />}
             {route.error && <ErrorState message={route.error.message} onRetry={route.reload} />}
             {route.data && <RouteResultView route={route.data} />}
           </div>
