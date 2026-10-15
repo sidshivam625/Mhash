@@ -22,7 +22,7 @@ const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumo
 // First stack frame of an unexpected error, so a 503 in the logs points at a line of code.
 const errorLocation=error=>error?.stack?.split('\n')[1]?.trim()??'';
 
-export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
+export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,accounts=[],origin,secureCookies=false,trustProxy=false,authMode='keys',rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
   // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
   const rate={write:40,login:10,read:120,ai:20,insight:30,...rates};
   const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot);
@@ -67,11 +67,22 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         if(req.headers.origin!==baseOrigin) fail('Request origin is not allowed.',403);
         limit(req,'write',rate.write);
       }
-      if(url.pathname==='/api/session' && req.method==='GET') return send(200,{user:user?{role:user.role,name:user.name,incidents:user.incidents}:null});
+      if(url.pathname==='/api/session' && req.method==='GET') return send(200,{auth_mode:authMode,user:user?{role:user.role,name:user.name,incidents:user.incidents}:null});
       if(url.pathname==='/api/session' && req.method==='POST') {
-        limit(req,'login',rate.login); const input=object(await body(req),['token'],['token']);
-        const token=str(input.token,'Access key',200),account=accounts.find(a=>secureEqual(a.token,token));
-        if(!account) fail('Access key not recognized.',401);
+        limit(req,'login',rate.login);
+        let account;
+        if(authMode==='demo') {
+          // Demo roles: no key. Anyone who can reach the server can act as an analyst or responder, so this mode is for
+          // local development and supervised demos only. Real authentication replaces this block.
+          const input=object(await body(req),['role'],['role']);
+          if(!['analyst','responder'].includes(input.role)) fail('Choose analyst or responder.');
+          account={role:input.role,name:input.role==='analyst'?'Demo analyst':'Demo responder',actor_key:`workspace-${input.role}`,incidents:['*']};
+        } else {
+          const input=object(await body(req),['token'],['token']);
+          const token=str(input.token,'Access key',200);
+          account=accounts.find(a=>secureEqual(a.token,token));
+          if(!account) fail('Access key not recognized.',401);
+        }
         for(const [k,s] of sessions) if(s.expires<Date.now()) sessions.delete(k);
         if(sessions.size>=1000) fail('Too many active sessions.',503);
         const session=randomBytes(32).toString('hex'); sessions.set(session,{account,expires:Date.now()+8*3600000});
@@ -82,7 +93,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         const token=(req.headers.cookie??'').split(';').map(v=>v.trim()).find(v=>v.startsWith('ff_session='))?.slice(11);
         sessions.delete(token);res.setHeader('Set-Cookie','ff_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(200,{ok:true});
       }
-      if(url.pathname==='/api/bootstrap' && req.method==='GET') return send(200,{...await workspace.bootstrap(user),...(features?{features:features.features()}:{})});
+      if(url.pathname==='/api/bootstrap' && req.method==='GET') return send(200,{...await workspace.bootstrap(user),auth_mode:authMode,...(features?{features:features.features()}:{})});
 
       // ---- public features: no sign-in, public incidents only, every one rate-limited ----
       if(features) {
@@ -119,7 +130,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         }
       }
 
-      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|insight\/(?:heatmap|timeline|decay))$/);
+      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|tasks|tasks\/resolve|insight\/(?:heatmap|timeline|decay))$/);
       if(match) {
         const [,key,action,job]=match;
         if(req.method==='GET' && action==='overview') {
@@ -141,6 +152,8 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         }
         if(req.method==='GET' && action==='sources') return send(200,await workspace.sources(key,user));
         if(req.method==='GET' && action==='checks') return send(200,await workspace.checks(key,user));
+        if(req.method==='GET' && action==='tasks') return send(200,await workspace.tasks(key,user));
+        if(req.method==='POST' && action==='tasks/resolve') return send(201,await workspace.resolveTask(key,await body(req),user));
         if(req.method==='GET' && insight && action.startsWith('insight/')) {
           limit(req,'insight',rate.insight);
           const q=name=>url.searchParams.get(name)||undefined,kind=action.slice('insight/'.length),asOf=q('as_of');
@@ -175,6 +188,8 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
 
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const cfg=loadConfig(),db=database(),port=cfg.port;
+  const authMode=process.env.AUTH_MODE==='demo'?'demo':'keys';
+  if(authMode==='demo') console.warn('AUTH_MODE=demo: anyone who can reach this server can act as an analyst or responder. Use it for local development and supervised demos only.');
   const accounts=JSON.parse(process.env.APP_ACCOUNTS??'[]');
   for(const a of accounts) {
     if(!['analyst','responder'].includes(a.role) || !Array.isArray(a.incidents) || !a.actor_key || typeof a.token!=='string' || a.token.length<24) throw new Error('Invalid APP_ACCOUNTS configuration.');
@@ -186,7 +201,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone,ai});
   const features=new PublicFeatures({workspace,db,cfg,ai});
   const insight=new Insight({workspace,db,cfg});
-  const server=createApp({workspace,features,insight,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy});
+  const server=createApp({workspace,features,insight,ai,cfg,accounts,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy,authMode});
   const host=cfg.host;
   server.listen(port,host,()=>console.log(`FeelFree workspace: http://${host}:${port}  (AI: ${cfg.ai.provider}, voice: ${cfg.live.enabled?'on':'off'}, routes: ${cfg.routes.provider})`));
   const shutdown=()=>server.close(()=>db.close().then(()=>process.exit(0)));

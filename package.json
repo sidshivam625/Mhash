@@ -21,7 +21,8 @@
     "web:install": "npm --prefix frontend install",
     "web:dev": "npm --prefix frontend run dev",
     "web:build": "npm --prefix frontend run build",
-    "web:test": "npm --prefix frontend test"
+    "web:test": "npm --prefix frontend test",
+    "engine": "node app/scripts/engine.js"
   },
   "dependencies": {
     "@google/genai": "2.29.1",

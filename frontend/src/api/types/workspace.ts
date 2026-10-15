@@ -4,6 +4,8 @@
 import type { Features } from './public';
 
 export type Role = 'analyst' | 'responder';
+/** 'demo' lets anyone switch roles without a key. It exists only for development and supervised demos. */
+export type AuthMode = 'keys' | 'demo';
 export type DataMode = 'live' | 'synthetic' | 'archive';
 export type GeoJsonGeometry = { type: string; coordinates: unknown };
 
@@ -39,6 +41,7 @@ export interface Bootstrap {
   units: { unit_key: string; symbol: string }[];
   now: string;
   user: SessionUser | null;
+  auth_mode: AuthMode;
   features?: Features;
 }
 
@@ -187,6 +190,44 @@ export interface FieldCheck {
   due_at: string | null;
   entity_key: string;
   name: string;
+}
+
+export type TaskStatus = 'proposed' | 'assigned' | 'in_progress' | 'submitted' | 'reviewed' | 'resolved' | 'cancelled';
+
+/** A report observed after the task was raised, for the same place and property: a candidate answer. */
+export interface TaskAnswer {
+  claim_id: number;
+  review_state: ReviewState;
+  observed_end: string | null;
+  value_num: number | null;
+  value_text: string | null;
+  unit_key: string | null;
+}
+
+/** A check the engine raised from the evidence picture. The ranking is a stated product rule, not a model output. */
+export interface VerificationTask {
+  task_id: number;
+  status: TaskStatus;
+  priority_rank: number | null;
+  priority_policy: string;
+  priority_factors: { policy_note?: string; tier?: number; age_seconds?: number | null; limit_seconds?: number | null; age_ratio?: number | null };
+  reason_codes: string[];
+  required_observation: string;
+  assigned_role: string | null;
+  created_at: string;
+  desired_observation_after: string | null;
+  variable_key: string;
+  entity_key: string;
+  name: string;
+  entity_type: string;
+  resolved_at: string | null;
+  answers: TaskAnswer[];
+}
+
+export interface TaskList {
+  tasks: VerificationTask[];
+  /** The database's own descriptions of each reason code. */
+  reasons: Record<string, string>;
 }
 
 export interface ObservationInput {

@@ -3,7 +3,7 @@
 // regardless, and that refusal is what actually protects the data.
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { workspaceApi } from '@/api/workspaceApi';
-import type { Bootstrap, Role, SessionUser } from '@/api/types/workspace';
+import type { AuthMode, Bootstrap, Role, SessionUser } from '@/api/types/workspace';
 import { useAsync } from '@/hooks/useAsync';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingBlock } from '@/components/ui/LoadingBlock';
@@ -14,6 +14,9 @@ interface SessionValue {
   bootstrap: Bootstrap;
   user: SessionUser | null;
   role: ViewerRole;
+  authMode: AuthMode;
+  /** Demo mode only: act as this role, or as the public (null). */
+  switchRole: (role: ViewerRole) => Promise<void>;
   login: (accessKey: string) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => void;
@@ -27,10 +30,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (accessKey: string) => { await workspaceApi.login(accessKey); reload(); }, [reload]);
   const logout = useCallback(async () => { await workspaceApi.logout(); reload(); }, [reload]);
+  const switchRole = useCallback(async (role: ViewerRole) => {
+    if (role === 'public') await workspaceApi.logout(); else await workspaceApi.demoLogin(role);
+    reload();
+  }, [reload]);
 
   const value = useMemo<SessionValue | null>(() => boot.data && ({
-    bootstrap: boot.data, user: boot.data.user, role: boot.data.user?.role ?? 'public', login, logout, reload
-  }), [boot.data, login, logout, reload]);
+    bootstrap: boot.data, user: boot.data.user, role: boot.data.user?.role ?? 'public', authMode: boot.data.auth_mode, switchRole, login, logout, reload
+  }), [boot.data, login, logout, switchRole, reload]);
 
   if (!value) {
     return boot.error

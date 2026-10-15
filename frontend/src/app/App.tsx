@@ -17,11 +17,13 @@ import { PAGES } from './routes';
  * on every request, and a hidden screen never protected anything.
  */
 function RequireRole({ path, children }: { path: string; children: ReactNode }) {
-  const { role } = useSession();
+  const { role, authMode } = useSession();
   if (allowedPaths(role).includes(path)) return <>{children}</>;
   return (
     <EmptyState title="This screen is not available to you">
-      {role === 'public' ? 'It is for signed-in staff. Use "Staff sign-in" at the top of the page.' : 'It belongs to a different role.'}
+      {role === 'public'
+        ? (authMode === 'demo' ? 'It is for staff. Switch to Analyst or Responder with "Demo roles" at the top of the page.' : 'It is for signed-in staff. Use "Staff sign-in" at the top of the page.')
+        : 'It belongs to a different role.'}
     </EmptyState>
   );
 }

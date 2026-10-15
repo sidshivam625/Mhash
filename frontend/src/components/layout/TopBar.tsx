@@ -9,11 +9,12 @@ import { useToast } from '@/state/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { ThemeSwitch } from './ThemeSwitch';
 import { SignInDialog } from './SignInDialog';
+import { RoleSwitch } from './RoleSwitch';
 
 const DATA_MODE_LABEL = { live: 'Live evidence', synthetic: 'Fictional scenario', archive: 'Historical archive' } as const;
 
 export function TopBar() {
-  const { user, role, logout } = useSession();
+  const { user, role, logout, authMode } = useSession();
   const { incidents, incident, select } = useIncident();
   const { language, languages, setLanguage } = useLanguage();
   const toast = useToast();
@@ -40,7 +41,7 @@ export function TopBar() {
           </select>
         )}
         <ThemeSwitch />
-        {user ? (
+        {authMode === 'demo' ? <RoleSwitch /> : user ? (
           <div className="session">
             <span className="session__who"><strong>{user.name}</strong><small>{ROLE_LABEL[role]}</small></span>
             <Button small variant="quiet" onClick={() => logout().then(() => toast.show('Signed out.'))}><LogOut size={14} aria-hidden /> Sign out</Button>
