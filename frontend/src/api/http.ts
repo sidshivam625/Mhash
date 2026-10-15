@@ -29,11 +29,18 @@ interface SendOptions {
 }
 
 async function send<T>(method: 'GET' | 'POST', path: string, { query, body, signal }: SendOptions): Promise<T> {
+  // API calls must stay on this site's /api proxy so session cookies never travel to a configured external host.
+  if (!path.startsWith('/api/') || path.startsWith('//') || path.includes('#')) {
+    throw new ApiError('Invalid API path.', 0);
+  }
   let response: Response;
   try {
     response = await fetch(path + buildQuery(query), {
       method,
       signal,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
