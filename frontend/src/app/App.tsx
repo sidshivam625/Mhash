@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { SignInNotice } from '@/components/layout/SignInNotice';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CardPage } from '@/features/card/CardPage';
 import { IncidentProvider } from '@/state/IncidentContext';
@@ -49,6 +50,7 @@ export function App() {
         <ThemeProvider>
           <LanguageProvider>
             <ToastProvider>
+              <SignInNotice />
               <IncidentProvider>
                 <ReportProvider>
                   <AppRoutes />

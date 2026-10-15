@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LogIn, LogOut, Shield } from 'lucide-react';
 import { ROLE_LABEL } from '@/app/navigation';
 import { useIncident } from '@/state/IncidentContext';
@@ -11,16 +11,6 @@ import { ThemeSwitch } from './ThemeSwitch';
 import { SignInDialog } from './SignInDialog';
 import { RoleSwitch } from './RoleSwitch';
 
-// What the server says when it sends the browser back from Google (?sign_in=…). Plain reasons, never account details.
-const SIGN_IN_NOTICE: Record<string, [string, 'warning' | 'info']> = {
-  denied: ['That Google account is not on the staff list. Ask an administrator to add your e-mail address.', 'warning'],
-  unverified: ['Google has not verified that e-mail address, so it cannot be used to sign in.', 'warning'],
-  expired: ['That sign-in took too long or was started in another window. Please try again.', 'warning'],
-  failed: ['Google sign-in did not complete. Please try again.', 'warning'],
-  cancelled: ['Sign-in was cancelled.', 'info'],
-  off: ['Staff sign-in is not set up on this site yet.', 'info']
-};
-
 const DATA_MODE_LABEL = { live: 'Live evidence', synthetic: 'Fictional scenario', archive: 'Historical archive' } as const;
 
 export function TopBar() {
@@ -29,15 +19,6 @@ export function TopBar() {
   const { language, languages, setLanguage } = useLanguage();
   const toast = useToast();
   const [signingIn, setSigningIn] = useState(false);
-  const [params, setParams] = useSearchParams();
-
-  useEffect(() => {
-    const reason = params.get('sign_in');
-    if (reason === null) return;
-    const notice = SIGN_IN_NOTICE[reason];
-    if (notice) toast.show(notice[0], notice[1]);
-    setParams(previous => { previous.delete('sign_in'); return previous; }, { replace: true });
-  }, [params, setParams, toast]);
 
   return (
     <header className="topbar">

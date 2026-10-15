@@ -54,13 +54,13 @@ gcloud sql databases create fftrust --instance=$INSTANCE
 
 ## 3. Generate the app's secrets
 
-Creates three least-privilege database logins (the app refuses to start with an owner or `postgres` login), their connection strings, and sign-in keys for the analyst and responder accounts. The incident keys must match the simulated incidents you load in step 6 (a flood and a tsunami here).
+Creates three least-privilege database logins (the app refuses to start with an owner or `postgres` login) and their connection strings. Staff sign-in is Google sign-in and is set up in the console, not generated: see [google-sign-in.md](google-sign-in.md).
 
 ```powershell
-node deploy/prepare.mjs --project $PROJECT --region $REGION --instance $INSTANCE --incidents sim-flood-rich-s42,sim-tsunami-rich-s42
+node deploy/prepare.mjs --project $PROJECT --region $REGION --instance $INSTANCE
 ```
 
-It writes the two sign-in keys only to `deploy\out.local\access-keys.txt`; it does not print them. The generator refuses to overwrite an existing secret file. Everything in `deploy\out.local` is git-ignored: never commit it or put it in CI logs. Give each key only to its intended user through a private channel.
+The generator refuses to overwrite an existing secret file. Everything in `deploy\out.local` is git-ignored: never commit it or put it in CI logs.
 
 ## 4. Start the Cloud SQL Auth Proxy (a tunnel from your machine to the database)
 
@@ -119,7 +119,7 @@ Remove-Item .env
 gcloud iam service-accounts create feelfree-app --display-name "FeelFree Cloud Run"
 foreach ($role in "roles/aiplatform.user","roles/cloudsql.client") { gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$SA" --role $role --condition=None }
 
-foreach ($s in @{ "app-read-url"="app-read-url"; "app-ingest-url"="app-ingest-url"; "app-review-url"="app-review-url"; "app-accounts"="app-accounts" }.Keys) {
+foreach ($s in @{ "app-read-url"="app-read-url"; "app-ingest-url"="app-ingest-url"; "app-review-url"="app-review-url" }.Keys) {
   gcloud secrets create $s --data-file="deploy\out.local\$s"
   gcloud secrets add-iam-policy-binding $s --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor
 }
@@ -135,7 +135,7 @@ Cloud Build builds the `Dockerfile` in this repository (React app + Node server)
 $VERCEL = "https://REPLACE-ME.vercel.app"
 
 gcloud run deploy $SERVICE --source . --region $REGION --allow-unauthenticated --service-account $SA --min-instances 1 --max-instances 1 --memory 1Gi --add-cloudsql-instances $CONN `
-  --set-secrets "APP_READ_DATABASE_URL=app-read-url:latest,APP_INGEST_DATABASE_URL=app-ingest-url:latest,APP_REVIEW_DATABASE_URL=app-review-url:latest,APP_ACCOUNTS=app-accounts:latest" `
+  --set-secrets "APP_READ_DATABASE_URL=app-read-url:latest,APP_INGEST_DATABASE_URL=app-ingest-url:latest,APP_REVIEW_DATABASE_URL=app-review-url:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest" `
   --set-env-vars "AI_PROVIDER=vertex,GOOGLE_CLOUD_PROJECT=$PROJECT,GOOGLE_CLOUD_LOCATION=global,AI_THINKING_LEVEL=low,AI_DAILY_CALL_LIMIT=300,LIVE_ENABLED=false,APP_SECURE_COOKIES=true,TRUST_PROXY=true,APP_ORIGIN=$VERCEL,PUBLIC_BASE_URL=$VERCEL,DEFAULT_TIME_ZONE=UTC"
 ```
 
@@ -200,7 +200,7 @@ If you attach a custom domain later, repeat step 4 with that domain.
 - A redeploy or crash signs everyone out. Cloud Run session affinity cannot guarantee an in-memory session will survive an instance change. Do not remove the one-instance cap until sessions are shared across instances.
 - Uploaded import files are stored on the instance's temporary disk. A restart can make a pending import uncommittable. Do not use this deployment for durable private uploads until the backend moves raw files to durable restricted storage.
 - API and AI rate limits are process-local, and the public Cloud Run URL is reachable directly. Vercel firewall rules can reduce traffic to the site, but they cannot enforce a complete API quota while direct Cloud Run access remains. Add a shared backend limiter or put Cloud Run behind a controlled load balancer with edge rules before scaling or treating limits as abuse protection.
-- The generated analyst and responder access keys are shared by role. Before giving access to real staff, switch to individual identities and an auditable rotation/revocation process in the API. Rotate existing keys if they were printed into an accessible terminal or deployment log by an older generator.
+- Staff sign in with Google and the server maps each e-mail address to a role. Roles still share the registered `workspace-analyst` / `workspace-responder` actors in the database, so the audit trail names the role, not the person; give a person their own actor (`actor_key` in `AUTH_USERS`) before relying on per-person review history or the two-person rule.
 - Vercel gives a proxied request limited time: a slow AI answer can come back as a gateway error. Retry once.
 - Map pictures are loaded straight from the tile servers in `WEB_MAP_HOSTS` and `frontend/vercel.json` (Esri, OpenTopoMap). Those providers see which area people look at and have their own usage terms. Set `WEB_MAP_HOSTS=none` (and remove them from `vercel.json`) to turn that off.
 - Fixture and simulator data represent simulated scenarios; the database profile stays `dev`.
@@ -221,7 +221,7 @@ If you attach a custom domain later, repeat step 4 with that domain.
 ```powershell
 gcloud run services delete $SERVICE --region $REGION
 gcloud sql instances delete $INSTANCE
-foreach ($s in "app-read-url","app-ingest-url","app-review-url","app-accounts") { gcloud secrets delete $s --quiet }
+foreach ($s in "app-read-url","app-ingest-url","app-review-url","google-client-secret") { gcloud secrets delete $s --quiet }
 docker rm -f sqlproxy; docker network rm ffnet
 Remove-Item -Recurse -Force deploy\out.local
 ```
