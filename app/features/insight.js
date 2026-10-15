@@ -22,6 +22,7 @@ export async function loadInsightData(c, { incident, cutoff, maxRows }) {
               JOIN ref.mode_bases mb ON mb.knowledge_basis = k.knowledge_basis AND mb.mode_key = $1
              WHERE k.record_id = r.record_id) AS known_at
     FROM core.current_versions_known_at($1, $3) r
+    JOIN core.record_incidents ri ON ri.record_id = r.record_id AND ri.incident_id = $2
     JOIN analysis.claims c ON c.record_id = r.record_id
     JOIN core.entities e ON e.entity_id = c.entity_id
     JOIN core.entity_incidents ei ON ei.entity_id = e.entity_id AND ei.incident_id = $2

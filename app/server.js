@@ -45,7 +45,11 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
   async function body(req,max=300*1024) {
     if(req.headers['content-type']?.split(';')[0]!=='application/json') fail('Use application/json.',415);
     let size=0; const chunks=[];
-    for await(const chunk of req) { size+=chunk.length; if(size>max) fail(`Request exceeds ${Math.round(max/1024)} KiB.`,413); chunks.push(chunk); }
+    for await(const chunk of req) {
+      size+=chunk.length;
+      if(size>max) { req.resume(); fail(`Request exceeds ${Math.round(max/1024)} KiB.`,413); }
+      chunks.push(chunk);
+    }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail('Invalid JSON.'); }
   }
   const lang=url=>url.searchParams.get('lang')||undefined;
@@ -123,6 +127,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
       if(match) {
         const [,key,action,job]=match;
         if(req.method==='GET' && action==='overview') {
+          limit(req,'read',rate.read);
           for(const param of url.searchParams.keys()) if(param!=='as_of') fail('Unsupported query parameter.');
           return send(200,await workspace.overview(key,url.searchParams.get('as_of'),user));
         }
@@ -139,8 +144,8 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
           limit(req,'evidence-read',rate.read);
           return send(200,await workspace.evidenceCompare(key,{left:Number(url.searchParams.get('left')),right:Number(url.searchParams.get('right')),asOf:url.searchParams.get('as_of')},user));
         }
-        if(req.method==='GET' && action==='sources') return send(200,await workspace.sources(key,user));
-        if(req.method==='GET' && action==='checks') return send(200,await workspace.checks(key,user));
+        if(req.method==='GET' && action==='sources') { limit(req,'read',rate.read); return send(200,await workspace.sources(key,user)); }
+        if(req.method==='GET' && action==='checks') { limit(req,'read',rate.read); return send(200,await workspace.checks(key,user)); }
         if(req.method==='GET' && insight && action.startsWith('insight/')) {
           limit(req,'insight',rate.insight);
           const q=name=>url.searchParams.get(name)||undefined,kind=action.slice('insight/'.length),asOf=q('as_of');
@@ -160,6 +165,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
     } catch(error) {
       const clean=error instanceof HttpError?error:error?.name==='AiUnavailableError'?new HttpError(error.status,error.message):dbError(error);
       if(!(error instanceof HttpError) && error?.name!=='AiUnavailableError') console.error('Request failed:',error.code??error.name,errorLocation(error));   // where, never what: no request data in logs
+      if(clean.status===413) res.setHeader('Connection','close');
       if(!res.headersSent) send(clean.status,{error:clean.message}); else res.end();
     }
   });

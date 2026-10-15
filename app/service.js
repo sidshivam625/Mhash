@@ -51,6 +51,7 @@ export class Workspace {
       EXTRACT(EPOCH FROM ($3::timestamptz-c.observed_end)) AS age_seconds,
       ST_AsGeoJSON(e.geom)::json AS geometry
       FROM core.current_versions_known_at($1,$3) r
+      JOIN core.record_incidents ri ON ri.record_id=r.record_id AND ri.incident_id=$2
       JOIN analysis.claims c ON c.record_id=r.record_id
       JOIN core.entities e ON e.entity_id=c.entity_id
       JOIN core.entity_incidents ei ON ei.entity_id=e.entity_id AND ei.incident_id=$2
@@ -112,11 +113,10 @@ export class Workspace {
       if(user?.role==='analyst' && user.incidents.includes(key)) {
         const range=await one(c,`SELECT min(k.knowledge_at) AS first_known_at,ops.server_now() AS server_now
           FROM core.records_known_at($1,ops.server_now()) r
+          JOIN core.record_incidents ri ON ri.record_id=r.record_id AND ri.incident_id=$2
           JOIN core.record_knowledge k USING(record_id)
-          JOIN ref.mode_bases b ON b.mode_key=$1 AND b.knowledge_basis=k.knowledge_basis
-          WHERE EXISTS(SELECT 1 FROM analysis.claims cl JOIN core.entity_incidents ei USING(entity_id)
-            WHERE cl.record_id=r.record_id AND ei.incident_id=$2)`,[modeOf(incident),incident.incident_id]);
-        replay_range=range.first_known_at?range:null;
+          JOIN ref.mode_bases b ON b.mode_key=$1 AND b.knowledge_basis=k.knowledge_basis`,[modeOf(incident),incident.incident_id]);
+        replay_range=range?.first_known_at?range:null;
       }
       const rules = (await c.query('SELECT * FROM analysis.freshness_rules ORDER BY rule_id DESC')).rows;
       const groups = new Map();
@@ -203,7 +203,7 @@ export class Workspace {
       ON CONFLICT(dataset_id,sha256) DO NOTHING`,args);
     return (await one(c,'SELECT object_id FROM raw.objects WHERE dataset_id=$1 AND sha256=$2',args.slice(0,2))).object_id;
   }
-  async insert(c,dataset,item,actor,rawId,key) {
+  async insert(c,dataset,item,actor,rawId,key,incidentId=null) {
     const canonical=JSON.stringify({entity_key:item.entity_key,variable_key:item.variable_key,value_num:item.value_num,
       value_text:item.value_text,unit_key:item.unit_key,observed_at:item.observed_at,scope_key:item.scope_key,note:item.note??''});
     const digest=hash(canonical);
@@ -211,6 +211,9 @@ export class Workspace {
     const existing=await one(c,'SELECT record_id,content_sha256 FROM core.records WHERE dataset_id=$1 AND logical_record_key=$2 ORDER BY record_id DESC LIMIT 1',[dataset.dataset_id,key]);
     if(existing) {
       if(existing.content_sha256!==digest) fail('Identifier was already used with different content. Use a new identifier for a correction.',409);
+      if(incidentId) {
+        await c.query(`INSERT INTO core.record_incidents(record_id,incident_id,method) VALUES($1,$2,'explicit') ON CONFLICT DO NOTHING`,[existing.record_id,incidentId]);
+      }
       return {duplicate:true,record_id:existing.record_id};
     }
     const record=await one(c,`INSERT INTO core.records(dataset_id,raw_object_id,entity_id,logical_record_key,version_key,
@@ -218,6 +221,9 @@ export class Workspace {
       VALUES($1,$2,$3,$4,$5::text,'state',$6,$7,$7,$8,CASE WHEN $6='synthetic' THEN ops.server_now() END,$9,$5::ops.sha256_hex,'workspace-v1',$10)
       RETURNING record_id,ingested_at`,[dataset.dataset_id,rawId,item.entity_id,key,digest,dataset.data_mode,item.observed_at,
       item.observed_at?'exact':'unknown',{note:item.note??'',method:'structured_observation'},actor]);
+    if(incidentId) {
+      await c.query(`INSERT INTO core.record_incidents(record_id,incident_id,method) VALUES($1,$2,'explicit') ON CONFLICT DO NOTHING`,[record.record_id,incidentId]);
+    }
     const claim=await one(c,`INSERT INTO analysis.claims(record_id,entity_id,variable_key,claim_kind,scope_key,value_num,value_text,unit_key)
       VALUES($1,$2,$3,'observation',$4,$5,$6,$7) RETURNING claim_id`,[record.record_id,item.entity_id,item.variable_key,item.scope_key,item.value_num,item.value_text,item.unit_key]);
     if(item.value_num!==null) await c.query(`INSERT INTO core.record_values(record_id,variable_key,value_num,unit_key,normalization_version)
@@ -234,7 +240,7 @@ export class Workspace {
       const normalized=await this.validate(c,incident,item,now);
       const actor=await this.actor(c,user?.actor_key??'workspace-public');
       const blob=await this.preserve(JSON.stringify(item)),rawId=await this.raw(c,dataset,blob);
-      const result=await this.insert(c,dataset,normalized,actor,rawId,`${actor}:${item.client_id}`);
+      const result=await this.insert(c,dataset,normalized,actor,rawId,`${actor}:${item.client_id}`,incident.incident_id);
       await c.query(`INSERT INTO raw.collection_events(dataset_id,object_id,attempt_started_at,attempt_finished_at,outcome,record_count,latest_observation_at,adapter_version)
         VALUES($1,$2,ops.server_now(),ops.server_now(),'success',$3,$4,'structured-v1')`,[dataset.dataset_id,rawId,result.duplicate?0:1,item.observed_at]);
       return {...result,review_state:'pending',observed_at:item.observed_at};
@@ -295,7 +301,7 @@ export class Workspace {
         const item=observation({client_id:row.record_key,entity_key:row.entity_key,variable_key:row.variable_key,value:row.value,observed_at:row.observed_at,scope_key:row.scope_key,unit_key:row.unit_key});
         const n=await this.validate(c,incident,item,now);
         if(n.observed_at && (!latestObservation || n.observed_at>latestObservation))latestObservation=n.observed_at;
-        const stored=await this.insert(c,dataset,n,actor,job.raw_object_id,`import:${row.record_key}`);
+        const stored=await this.insert(c,dataset,n,actor,job.raw_object_id,`import:${row.record_key}`,incident.incident_id);
         result[stored.duplicate?'duplicates':'imported']++;
       }
       await c.query(`UPDATE workspace.import_jobs SET status='committed',result=$2 WHERE job_id=$1`,[jobId,result]);
@@ -313,7 +319,8 @@ export class Workspace {
     return this.db.transaction('review',async c=>{
       const incident=await this.incident(c,key,user),actor=await this.actor(c,user.actor_key);
       const claim=await one(c,`SELECT c.claim_id,r.submitted_by FROM analysis.claims c JOIN core.records r USING(record_id)
-        JOIN core.entity_incidents ei ON ei.entity_id=c.entity_id WHERE c.claim_id=$1 AND ei.incident_id=$2`,[input.claim_id,incident.incident_id]);
+        JOIN core.record_incidents ri ON ri.record_id=r.record_id AND ri.incident_id=$2
+        JOIN core.entity_incidents ei ON ei.entity_id=c.entity_id AND ei.incident_id=$2 WHERE c.claim_id=$1`,[input.claim_id,incident.incident_id]);
       if(!claim) fail('Claim not found.',404);
       if(claim.submitted_by===actor) fail('Ask another reviewer to review your own import or observation.',403);
       const result=await one(c,`INSERT INTO analysis.review_events(reviewer_id,claim_id,decision,rationale)

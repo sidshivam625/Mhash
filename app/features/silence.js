@@ -17,6 +17,7 @@ export async function loadActivity(c, { incidentId, mode, cutoff }) {
       SELECT e.entity_key, c.variable_key, c.scope_key, d.dataset_key, d.title AS source, d.expected_cadence_seconds,
              c.observed_end, coalesce(r.scenario_received_at, r.ingested_at) AS received_at
       FROM core.current_versions_known_at($1,$3) r
+      JOIN core.record_incidents ri ON ri.record_id=r.record_id AND ri.incident_id=$2
       JOIN analysis.claims c ON c.record_id=r.record_id
       JOIN core.entities e ON e.entity_id=c.entity_id
       JOIN core.entity_incidents ei ON ei.entity_id=e.entity_id AND ei.incident_id=$2

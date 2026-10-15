@@ -17,6 +17,27 @@ import { fmtWhen } from './time.js';
 const TTL_MS = 10000;
 const KEY = /^[a-z0-9_.:-]{1,127}$/i;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+export function validateImage(image, maxBytes = 3 * 1024 * 1024) {
+  if (!image || typeof image !== 'object') fail('Use a PNG, JPEG or WebP screenshot under 3 MB.');
+  if (!IMAGE_TYPES.has(image.mime) || typeof image.data !== 'string') fail('Use a PNG, JPEG or WebP screenshot under 3 MB.');
+  const clean = image.data.replace(/\s+/g, '');
+  if (!clean || clean.length > 4_500_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean) || clean.length % 4 !== 0) {
+    fail('Use a PNG, JPEG or WebP screenshot under 3 MB.');
+  }
+  const buf = Buffer.from(clean, 'base64');
+  if (buf.byteLength === 0 || buf.byteLength > maxBytes) {
+    fail('Use a PNG, JPEG or WebP screenshot under 3 MB.');
+  }
+  const isPng = buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+  const isJpeg = buf.length >= 3 && buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
+  const isWebp = buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  if (image.mime === 'image/png' && !isPng) fail('Image content does not match PNG format.');
+  if (image.mime === 'image/jpeg' && !isJpeg) fail('Image content does not match JPEG format.');
+  if (image.mime === 'image/webp' && !isWebp) fail('Image content does not match WebP format.');
+
+  return { mime: image.mime, data: clean };
+}
 const strip = ({ geometry, ...rest }) => rest;
 // Lets one translation call cover a mix of objects and single fields: proxy(o, 'headline') reads/writes o.headline as .text
 const proxy = (o, prop) => ({ get text() { return o[prop]; }, set text(v) { o[prop] = v; } });
@@ -233,9 +254,8 @@ export class PublicFeatures {
   async rumorCheck(key, input, ip) {
     const cur = await this.current(key), language = this.lang(cur, input?.lang);
     const text = typeof input?.text === 'string' ? input.text.trim().slice(0, this.cfg.ai.limits.maxInputChars) : '';
-    const image = input?.image ?? null;
+    const image = input?.image ? validateImage(input.image) : null;
     if (!text && !image && !input?.card_code) fail('Paste the message text, or add a screenshot.');
-    if (image && (!IMAGE_TYPES.has(image.mime) || typeof image.data !== 'string' || image.data.length > 4_000_000)) fail('Use a PNG, JPEG or WebP screenshot under 3 MB.');
 
     const own = async code => {
       const card = code && await this.loadCard(code);

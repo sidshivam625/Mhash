@@ -156,7 +156,9 @@ export function findCopies(text, held, { threshold = 0.5, max = 3 } = {}) {
 export async function loadHeldTexts(c, { incidentId, mode, cutoff }) {
   return (await c.query(`SELECT d.title AS source, c.observed_end,
       coalesce(c.qualifiers->>'text', c.qualifiers->>'passage', r.payload->>'text') AS text
-    FROM core.current_versions_known_at($1,$3) r JOIN analysis.claims c ON c.record_id=r.record_id
+    FROM core.current_versions_known_at($1,$3) r
+    JOIN core.record_incidents ri ON ri.record_id=r.record_id AND ri.incident_id=$2
+    JOIN analysis.claims c ON c.record_id=r.record_id
     JOIN core.entity_incidents ei ON ei.entity_id=c.entity_id AND ei.incident_id=$2 JOIN core.datasets d ON d.dataset_id=r.dataset_id
     WHERE coalesce(c.qualifiers->>'text', c.qualifiers->>'passage', r.payload->>'text') IS NOT NULL
     ORDER BY c.observed_end DESC NULLS LAST LIMIT 500`, [mode, incidentId, cutoff])).rows;
