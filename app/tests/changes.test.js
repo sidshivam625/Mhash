@@ -11,6 +11,9 @@ test('a changed value is reported with both values and both times', () => {
   const r = diffItems([item('bridge')], [item('bridge', { value: 'closed', raw_value: 'closed', claim_id: 2, observed_end: '2026-10-14T10:40:00Z' })], opts);
   assert.equal(r.changes[0].kind, 'changed');
   assert.match(r.changes[0].text, /was open \(08:50 UTC\), now closed \(10:40 UTC\)/);
+  assert.equal(r.changes[0].was_state, 'fresh');
+  assert.equal(r.changes[0].was_observed_end, '2026-10-14T08:50:00Z');
+  assert.equal(r.changes[0].observed_end, '2026-10-14T10:40:00Z');
 });
 
 test('an item that only got older is "gone stale", not "changed"', () => {

@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "status": "design_fixture_not_loaded",
+  "scenario_key": "cedar-rapids-cidi4-flood",
+  "data_mode": "synthetic",
+  "training_label": "TRAINING SIMULATION — invented conditions and reports",
+  "geography": {
+    "real_anchor": "NWS:CIDI4 / USGS:05464500",
+    "gauge_latitude": 41.971944444444,
+    "gauge_longitude": -91.666944444444,
+    "asset_manifest_required": true,
+    "required_geometry_slots": ["gauge", "followed_area_a", "followed_area_b", "tracked_road", "river", "fim_stage_library"],
+    "unresolved_slots": ["followed_area_a", "followed_area_b", "tracked_road", "river", "fim_stage_library"]
+  },
+  "timeline": {
+    "duration_minutes": 4320,
+    "truth_step_minutes": 5,
+    "display_clock": "relative_T_plus",
+    "time_zone": "America/Chicago"
+  },
+  "reference_stage_bands_ft": {
+    "provenance": "NWS CIDI4 published gauge metadata; capture exact source response before loading",
+    "action": 10,
+    "minor": 12,
+    "moderate": 14,
+    "major": 16
+  },
+  "hidden_truth": {
+    "stage_unit": "ft",
+    "stage_knots": [
+      { "minute": 0, "stage": 10.5 },
+      { "minute": 360, "stage": 11.7 },
+      { "minute": 720, "stage": 12.4 },
+      { "minute": 1080, "stage": 14.5 },
+      { "minute": 1440, "stage": 15.7 },
+      { "minute": 1800, "stage": 16.4 },
+      { "minute": 2040, "stage": 16.2 },
+      { "minute": 2520, "stage": 14.2 },
+      { "minute": 3000, "stage": 15.6 },
+      { "minute": 3600, "stage": 13.2 },
+      { "minute": 4320, "stage": 10.6 }
+    ],
+    "road_status_segments": [
+      { "from_minute": 0, "value": "open" },
+      { "from_minute": 1020, "value": "restricted" },
+      { "from_minute": 1380, "value": "blocked" },
+      { "from_minute": 2880, "value": "restricted" },
+      { "from_minute": 3600, "value": "open" }
+    ]
+  },
+  "source_rules": {
+    "gauge": {
+      "display_name": "Simulation gauge feed",
+      "every_minutes": 60,
+      "publication_lag_minutes": 4,
+      "receipt_lag_minutes": 10,
+      "outages_observation_minutes": [{ "from": 1320, "to": 2040 }],
+      "retain_raw_unit": "ft",
+      "store_claim_unit": "m",
+      "conversion_multiplier": 0.3048
+    },
+    "road_operations": { "display_name": "Simulation road operations", "requires_review": false },
+    "community": { "display_name": "Simulation community observation", "requires_review": true },
+    "news_copy": { "display_name": "Simulation news copy", "requires_review": true }
+  },
+  "curated_events": [
+    {
+      "record_key": "news-copy-001",
+      "source": "news_copy",
+      "entity_slot": "gauge",
+      "variable_key": "gauge_height",
+      "source_value": 12.4,
+      "source_unit": "ft",
+      "observed_minute": 720,
+      "published_minute": 775,
+      "received_minute": 780,
+      "derived_from_record_key": "gauge-0013",
+      "text": "The training gauge feed reported 12.4 ft earlier. This post repeats that reading."
+    },
+    {
+      "record_key": "news-copy-spanish-001",
+      "source": "news_copy",
+      "entity_slot": "gauge",
+      "variable_key": "gauge_height",
+      "source_value": 12.4,
+      "source_unit": "ft",
+      "observed_minute": 720,
+      "published_minute": 835,
+      "received_minute": 840,
+      "derived_from_record_key": "gauge-0013",
+      "text": "El informe de simulación indicó que el río llegó a 12,4 pies; es la misma lectura."
+    },
+    {
+      "record_key": "community-road-001",
+      "source": "community",
+      "entity_slot": "tracked_road",
+      "variable_key": "accessibility",
+      "value": "blocked",
+      "observed_minute": 1140,
+      "published_minute": 1160,
+      "received_minute": 1165,
+      "text": "Training observation: this road looks blocked by water."
+    },
+    {
+      "record_key": "road-operations-001",
+      "source": "road_operations",
+      "entity_slot": "tracked_road",
+      "variable_key": "accessibility",
+      "value": "open",
+      "observed_minute": 1200,
+      "published_minute": 1250,
+      "received_minute": 1260,
+      "text": "Simulation road operations: reported open as of scenario T+20:00."
+    },
+    {
+      "record_key": "road-operations-002",
+      "source": "road_operations",
+      "entity_slot": "tracked_road",
+      "variable_key": "accessibility",
+      "value": "blocked",
+      "observed_minute": 2070,
+      "published_minute": 2090,
+      "received_minute": 2100,
+      "supersedes_record_key": "road-operations-001",
+      "text": "Simulation road operations: this road is now reported closed."
+    },
+    {
+      "record_key": "road-operations-003",
+      "source": "road_operations",
+      "entity_slot": "tracked_road",
+      "variable_key": "accessibility",
+      "value": "open",
+      "observed_minute": 3600,
+      "published_minute": 3650,
+      "received_minute": 3660,
+      "supersedes_record_key": "road-operations-002",
+      "text": "Simulation road operations: this road is now reported open."
+    }
+  ],
+  "scripted_review_events": [
+    {
+      "target_record_key": "community-road-001",
+      "decision": "accept",
+      "available_minute": 1230,
+      "rationale": "Training review decision; based on the submitted observation, not simulator truth."
+    }
+  ]
+}

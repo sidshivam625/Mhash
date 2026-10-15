@@ -77,9 +77,15 @@ export interface ChangeEntry {
   variable_key: string;
   variable_name: string;
   was: string | null;
+  was_state: ItemState | null;
+  was_observed_end: string | null;
+  was_expired: boolean;
+  was_disputed: boolean;
   now: string | null;
   observed_end: string | null;
   state: ItemState;
+  expired: boolean;
+  disputed: boolean;
   text: string;
 }
 
