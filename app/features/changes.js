@@ -20,7 +20,11 @@ export function diffItems(before, after, { tz = 'UTC', nowMs, numericMinPct = 2 
   for (const now of after) {
     const was = prev.get(now.id);
     const add = (kind, text) => changes.push({ kind, id: now.id, entity_key: now.entity_key, name: now.name, variable_key: now.variable_key,
-      variable_name: now.variable_name, was: was?.value ?? null, now: now.value, observed_end: now.observed_end, state: now.state, text });
+      variable_name: now.variable_name, was: was?.value ?? null, was_state: was?.state ?? null,
+      was_observed_end: was?.observed_end ?? null, was_expired: !!was?.expired,
+      was_disputed: was?.conflict?.kind === 'disagreement', now: now.value,
+      observed_end: now.observed_end, state: now.state, expired: !!now.expired,
+      disputed: now.conflict?.kind === 'disagreement', text });
     if (present(now) && !present(was)) {
       add('new', `${now.name}: first report of ${now.variable_name}: ${now.value} (${when(now)}).`);
     } else if (present(now) && present(was) && numericallyDifferent(was.raw_value, now.raw_value, numericMinPct)) {

@@ -3,8 +3,8 @@ import { useStoredState } from './useStoredState';
 import { useIncident } from '@/state/IncidentContext';
 
 /**
- * "My places": the places a person follows. Stored on this device only, per incident. The server never receives the
- * list except as the body of a status check, and never stores it.
+ * "My places": the places a person follows. Stored on this device only, per incident. Selected place IDs are sent
+ * in the changes request to scope the server's comparison; the server does not persist the follow list.
  */
 export function usePinnedPlaces(limit: number) {
   const { incident } = useIncident();

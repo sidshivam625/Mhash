@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { MapRendererProps, MapFeature } from './MapTypes';
-import { StatusBadge } from '../../ui/StatusBadge';
+import { Badge } from '../../ui/Badge';
 import { Info } from 'lucide-react';
 
 /**
@@ -267,7 +267,7 @@ export const SimulatedMapCanvas: React.FC<MapRendererProps> = ({
             {hoveredFeature.property}: {hoveredFeature.value}
           </div>
           <div style={{ marginTop: '4px' }}>
-            <StatusBadge status={hoveredFeature.status} size="sm" />
+            <Badge small>{String(hoveredFeature.status)}</Badge>
           </div>
         </div>
       )}

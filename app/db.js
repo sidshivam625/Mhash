@@ -1,12 +1,15 @@
 import pg from 'pg';
 import { HttpError } from './validation.js';
 
+// The login name in a connection URL. Not `new URL()`: Cloud SQL's socket form (postgresql://user:pw@/db?host=/cloudsql/...) has
+// no host, which URL() rejects although pg accepts it.
+export const loginOf = url => decodeURIComponent(/^postgres(?:ql)?:\/\/([^:@/]*)/i.exec(url)?.[1] ?? '');
+
 export function database(env = process.env) {
   const pools = {};
   for (const [kind, key] of Object.entries({read:'APP_READ_DATABASE_URL', ingest:'APP_INGEST_DATABASE_URL', review:'APP_REVIEW_DATABASE_URL'})) {
     if (!env[key]) throw new Error(`Missing ${key}. Run npm run setup:local or configure service credentials.`);
-    const url = new URL(env[key]);
-    if (['ft_owner','postgres'].includes(decodeURIComponent(url.username))) throw new Error('Application connections cannot use a database owner.');
+    if (['ft_owner','postgres'].includes(loginOf(env[key]))) throw new Error('Application connections cannot use a database owner.');
     pools[kind] = new pg.Pool({ connectionString:env[key], max:5, connectionTimeoutMillis:5000, statement_timeout:10000 });
   }
   return {
