@@ -78,7 +78,7 @@ INSERT INTO analysis.freshness_rules(variable_key, entity_type, max_age_seconds,
 VALUES ('accessibility', 'road', 900, 'expert_assumption', 'rules-v1', 'Road access in a rising-river scenario'),
        ('capacity_remaining', 'shelter', 600, 'expert_assumption', 'rules-v1', 'Capacity changes faster than location');
 SELECT test.eq('different properties carry different thresholds',
-  (SELECT count(DISTINCT max_age_seconds)::int FROM analysis.freshness_rules), 2);
+  (SELECT count(DISTINCT max_age_seconds)::int FROM analysis.freshness_rules WHERE rule_version = 'rules-v1'), 2);
 
 -- Coverage is against a defined inventory only.
 INSERT INTO analysis.coverage_inventories(inventory_key, incident_id, layer, description)

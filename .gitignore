@@ -2,3 +2,30 @@
 .env
 *.local
 db/.tmp/
+*.csv
+*.audit.json
+Harvey_and_ICS.zip
+node_modules
+.npm-cache
+.env.app.local
+.data/
+test-results/
+.tools/
+.tmp-tests/
+__pycache__/
+docs/presentation/
+SIGNAL_judges_sdlc.pptx
+~$SIGNAL_judges_sdlc.pptx
+dart_24h_v04.zip
+# SIGNAL ingestion pipeline: local environment, caches, run reports, downloaded model weights
+pipeline/.venv/
+pipeline/.cache/
+pipeline/out/
+pipeline/*.log
+pipeline/.venv-install.log
+pipeline/.chronos-download.log
+!pipeline/samples/*.csv
+
+# local backups of env files
+.env.*
+!.env.example

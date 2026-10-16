@@ -1,0 +1,17 @@
+# Core pipeline: reading inputs, checking them, storing them as reviewable evidence. Python 3.11+.
+psycopg2-binary>=2.9
+openpyxl>=3.1          # .xlsx
+pandas>=2.2            # spreadsheet header handling
+PyMuPDF>=1.24          # text-based PDFs (scanned PDFs need OCR: not included)
+beautifulsoup4>=4.12   # HTML pages and feed bodies
+lxml>=5.0
+defusedxml>=0.7        # RSS/Atom without XML attacks
+tzdata
+pytest>=8              # tests
+
+# Optional: the PDF report (--pdf). HTML is rendered in-process, as in the KSP platform's local renderer.
+xhtml2pdf>=0.2.16
+markdown>=3.5
+
+# Optional: Gemini on Vertex AI (--llm). Uses your Application Default Credentials, nothing is stored in the repository.
+google-genai>=2.0

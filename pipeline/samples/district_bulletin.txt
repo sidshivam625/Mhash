@@ -1,0 +1,11 @@
+DISTRICT FLOOD CONTROL ROOM - BULLETIN 14 (simulated)
+Issued 2026-10-15T08:30:00Z
+
+Mainao river gauge river level is 6.9 m at 2026-10-15T08:00:00Z.
+Embankment road is closed at 2026-10-15T07:45:00Z.
+Market road is not closed.
+Temple compound capacity is 12 spaces at 2026-10-15T08:10:00Z.
+Is Panchayat road open?
+Sundarpur river gauge river level is 8.4 m, unconfirmed.
+Relief camp at the college hostel is full at 2026-10-15T08:20:00Z.
+The control room will update the evacuation order for Rangapani village tomorrow.

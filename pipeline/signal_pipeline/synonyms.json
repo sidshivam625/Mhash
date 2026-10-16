@@ -1,0 +1,441 @@
+{
+  "_about": "Domain wording the pipeline understands, kept in one editable place. The database decides what exists (variables, allowed values, units, places); this file only teaches the pipeline the words people use for them. A variable not listed here still works through its display name and allowed values.",
+  "variables": {
+    "accessibility": {
+      "terms": [
+        "road",
+        "route",
+        "access",
+        "accessibility",
+        "passable",
+        "passability",
+        "bridge",
+        "highway",
+        "lane",
+        "traffic"
+      ],
+      "states": {
+        "open": [
+          "open",
+          "opened",
+          "reopened",
+          "passable",
+          "clear",
+          "cleared",
+          "normal traffic",
+          "all lanes open"
+        ],
+        "restricted": [
+          "restricted",
+          "limited",
+          "one lane",
+          "single lane",
+          "emergency traffic only",
+          "emergency vehicles only",
+          "high-clearance only",
+          "partially open"
+        ],
+        "blocked": [
+          "closed",
+          "blocked",
+          "impassable",
+          "washed out",
+          "cut off",
+          "flooded",
+          "underwater",
+          "not passable"
+        ]
+      }
+    },
+    "capacity_remaining": {
+      "terms": [
+        "capacity",
+        "spaces",
+        "beds",
+        "places",
+        "vacancies",
+        "vacancy",
+        "free spaces",
+        "remaining",
+        "available"
+      ]
+    },
+    "operational_status": {
+      "terms": [
+        "shelter",
+        "operating",
+        "operational",
+        "status",
+        "intake",
+        "admitting",
+        "accepting",
+        "camp",
+        "relief camp",
+        "centre",
+        "center"
+      ],
+      "states": {
+        "open": [
+          "open",
+          "operating",
+          "operational",
+          "accepting",
+          "admitting",
+          "accepting evacuees"
+        ],
+        "closed": [
+          "closed",
+          "not yet open",
+          "shut",
+          "not open",
+          "closed to the public"
+        ],
+        "full_intake_paused": [
+          "full",
+          "at capacity",
+          "intake paused",
+          "not accepting",
+          "no longer accepting",
+          "turning people away"
+        ]
+      }
+    },
+    "evacuation_status": {
+      "terms": [
+        "evacuation",
+        "evacuate",
+        "evacuation order",
+        "evacuation warning"
+      ],
+      "states": {
+        "none": [
+          "no evacuation",
+          "none",
+          "not under evacuation"
+        ],
+        "warning": [
+          "warning",
+          "evacuation warning",
+          "prepare to evacuate",
+          "be ready"
+        ],
+        "order": [
+          "order",
+          "mandatory",
+          "evacuation order",
+          "evacuate now",
+          "must evacuate"
+        ],
+        "lifted": [
+          "lifted",
+          "rescinded",
+          "cancelled",
+          "ended",
+          "all clear",
+          "residents may return"
+        ]
+      }
+    },
+    "tsunami_warning_level": {
+      "terms": [
+        "tsunami",
+        "tsunami warning",
+        "tsunami advisory"
+      ],
+      "states": {
+        "none": [
+          "no tsunami",
+          "none",
+          "no warning"
+        ],
+        "advisory": [
+          "advisory",
+          "tsunami advisory"
+        ],
+        "warning": [
+          "warning",
+          "tsunami warning"
+        ],
+        "major_warning": [
+          "major warning",
+          "major tsunami warning",
+          "major tsunami"
+        ],
+        "cancelled": [
+          "cancelled",
+          "canceled",
+          "lifted",
+          "ended"
+        ]
+      }
+    },
+    "flood_warning_level": {
+      "terms": [
+        "flood",
+        "flood warning",
+        "flood watch",
+        "flooding"
+      ],
+      "states": {
+        "none": [
+          "none",
+          "no flood",
+          "no warning"
+        ],
+        "watch": [
+          "watch",
+          "flood watch"
+        ],
+        "warning": [
+          "warning",
+          "flood warning"
+        ],
+        "severe": [
+          "severe",
+          "severe flood warning",
+          "life-threatening",
+          "major flooding"
+        ],
+        "cleared": [
+          "cleared",
+          "lifted",
+          "ended",
+          "all clear",
+          "expired"
+        ]
+      }
+    },
+    "river_trend": {
+      "terms": [
+        "river",
+        "trend",
+        "stage",
+        "water level"
+      ],
+      "states": {
+        "rising": [
+          "rising",
+          "increasing",
+          "going up",
+          "climbing"
+        ],
+        "steady": [
+          "steady",
+          "stable",
+          "holding",
+          "unchanged"
+        ],
+        "falling": [
+          "falling",
+          "receding",
+          "dropping",
+          "going down",
+          "decreasing"
+        ]
+      }
+    },
+    "gauge_height": {
+      "terms": [
+        "gauge",
+        "gage",
+        "river level",
+        "stage",
+        "water level",
+        "river height",
+        "gauge height",
+        "river stage"
+      ]
+    },
+    "wave_height_m": {
+      "terms": [
+        "wave",
+        "wave height",
+        "waves",
+        "surge"
+      ]
+    },
+    "fire_area_acres": {
+      "terms": [
+        "fire",
+        "burned",
+        "burnt",
+        "acres",
+        "fire size",
+        "burn area",
+        "perimeter"
+      ]
+    },
+    "containment_percent": {
+      "terms": [
+        "containment",
+        "contained",
+        "containment line"
+      ]
+    },
+    "warning_lifecycle": {
+      "terms": [
+        "warning",
+        "alert",
+        "advisory"
+      ],
+      "states": {
+        "issued": [
+          "issued",
+          "in effect",
+          "new"
+        ],
+        "updated": [
+          "updated",
+          "revised",
+          "extended",
+          "upgraded",
+          "downgraded"
+        ],
+        "cancelled": [
+          "cancelled",
+          "canceled",
+          "withdrawn"
+        ],
+        "expired": [
+          "expired",
+          "ended",
+          "lapsed"
+        ]
+      }
+    }
+  },
+  "units": {
+    "m": [
+      "m",
+      "meter",
+      "meters",
+      "metre",
+      "metres"
+    ],
+    "cm": [
+      "cm",
+      "centimeter",
+      "centimeters",
+      "centimetre",
+      "centimetres"
+    ],
+    "mm": [
+      "mm",
+      "millimeter",
+      "millimeters",
+      "millimetre",
+      "millimetres"
+    ],
+    "ft": [
+      "ft",
+      "foot",
+      "feet",
+      "'"
+    ],
+    "count": [
+      "#",
+      "spaces",
+      "space",
+      "beds",
+      "bed",
+      "places",
+      "people",
+      "persons",
+      "evacuees",
+      "count"
+    ],
+    "percent": [
+      "%",
+      "percent",
+      "per cent",
+      "pct"
+    ],
+    "acre": [
+      "acre",
+      "acres",
+      "ac"
+    ],
+    "deg_c": [
+      "°c",
+      "degc",
+      "deg c",
+      "celsius",
+      "c"
+    ],
+    "m3_s": [
+      "m3/s",
+      "m³/s",
+      "cumecs",
+      "cms"
+    ]
+  },
+  "columns": {
+    "entity": [
+      "entity",
+      "place",
+      "name",
+      "site",
+      "location",
+      "facility",
+      "asset",
+      "station",
+      "shelter",
+      "road",
+      "zone",
+      "area",
+      "gauge",
+      "gage",
+      "id"
+    ],
+    "variable": [
+      "variable",
+      "property",
+      "metric",
+      "indicator",
+      "measure",
+      "measurement",
+      "parameter",
+      "field",
+      "what"
+    ],
+    "value": [
+      "value",
+      "reading",
+      "level",
+      "result",
+      "amount",
+      "observation",
+      "status",
+      "state",
+      "current",
+      "now"
+    ],
+    "unit": [
+      "unit",
+      "units",
+      "uom"
+    ],
+    "time": [
+      "observed_at",
+      "observed",
+      "timestamp",
+      "time",
+      "datetime",
+      "date_time",
+      "date",
+      "as_of",
+      "asof",
+      "reported_at",
+      "recorded_at",
+      "measured_at",
+      "updated"
+    ],
+    "scope": [
+      "scope",
+      "direction",
+      "section",
+      "lane",
+      "segment"
+    ]
+  }
+}

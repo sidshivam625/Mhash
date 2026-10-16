@@ -1,0 +1,21 @@
+.assistant-dock { position: fixed; right: 20px; bottom: 18px; z-index: 90; display: grid; justify-items: end; gap: 8px; max-width: calc(100vw - 24px); }
+.assistant-dock__launcher { box-shadow: var(--shadow-md); }
+.assistant-dock__panel { width: min(390px, calc(100vw - 24px)); max-height: min(650px, calc(100dvh - 100px)); display: flex; flex-direction: column; overflow: hidden; color: var(--color-text-primary); background: var(--color-bg-surface-elevated); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); }
+.assistant-dock__header { display: flex; justify-content: space-between; align-items: start; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
+.assistant-dock__header div { display: grid; gap: 2px; min-width: 0; }
+.assistant-dock__header small { color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-dock__voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.assistant-dock__history { min-height: 120px; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding: 12px 14px; }
+.assistant-dock__turn { border: 1px solid var(--color-border); background: var(--color-bg-surface); border-radius: var(--radius-md); padding: 8px 10px; overflow-wrap: anywhere; }
+.assistant-dock__turn--user { margin-left: 25px; background: var(--color-bg-surface-muted); }
+.assistant-dock__turn > span { font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); color: var(--color-text-muted); }
+.assistant-dock__turn p { margin: 4px 0; white-space: pre-wrap; font-size: var(--font-size-sm); }
+.assistant-dock__turn a, .assistant-dock__full { font-size: var(--font-size-xs); }
+.assistant-dock__empty { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.assistant-dock__error { margin: 0; padding: 6px 14px; color: var(--status-contested-text); font-size: var(--font-size-sm); }
+.assistant-dock__form { padding: 10px 14px 0; border-top: 1px solid var(--color-border); }
+.assistant-dock__form label { display: block; margin-bottom: 6px; font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }
+.assistant-dock__form > div { display: flex; gap: 6px; }
+.assistant-dock__form input { min-width: 0; flex: 1; }
+.assistant-dock__full { display: block; padding: 10px 14px 12px; }
+@media (max-width: 600px) { .assistant-dock { right: 12px; bottom: 12px; } .assistant-dock__panel { max-height: min(650px, calc(100dvh - 88px)); } }

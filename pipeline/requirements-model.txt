@@ -1,0 +1,12 @@
+# Only for the model stage (--model). Heavy: torch + the frozen Chronos-2 forecaster. Install after requirements.txt.
+# The model package itself (the `feelfree` folder) comes from the team's handoff, see README.md for where it is looked up.
+torch>=2.4
+transformers>=4.50
+chronos-forecasting>=2.3.2
+accelerate
+safetensors
+numpy<2
+scipy
+pyarrow
+pydantic>=2
+fastapi
