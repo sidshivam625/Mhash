@@ -13,6 +13,7 @@ import { ForYouPage } from '@/features/public/foryou/ForYouPage';
 import { SituationPage } from '@/features/public/SituationPage';
 import { UpdatesPage } from '@/features/public/UpdatesPage';
 import { PipelinePage } from '@/features/pipeline/PipelinePage';
+import { AssistantPage } from '@/features/assistant/AssistantPage';
 import { FieldTasksPage } from '@/features/responder/FieldTasksPage';
 import { SubmissionsPage } from '@/features/responder/SubmissionsPage';
 import { SubmitObservationPage } from '@/features/responder/SubmitObservationPage';
@@ -21,6 +22,7 @@ export const PAGES: Record<string, ReactElement> = {
   '/for-you': <ForYouPage />,
   '/situation': <SituationPage />,
   '/pipeline': <PipelinePage />,
+  '/assistant': <AssistantPage />,
   '/updates': <UpdatesPage />,
   '/areas': <AreasPage />,
   '/following': <FollowingPage />,

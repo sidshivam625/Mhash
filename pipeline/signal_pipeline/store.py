@@ -71,6 +71,18 @@ def _ensure_dataset(cur, vocab: Vocabulary, source: str) -> int:
     return cur.fetchone()[0]
 
 
+def _dataset_for_item(cur, vocab: Vocabulary, outcome: ItemOutcome) -> int:
+    """Keep a registered feed in its configured dataset so source health and provenance agree."""
+    key = outcome.item.hints.get('registered_dataset_key')
+    if not key:
+        return _ensure_dataset(cur, vocab, outcome.item.source)
+    cur.execute('SELECT dataset_id, data_mode FROM core.datasets WHERE dataset_key = %s AND active', (key,))
+    row = cur.fetchone()
+    if not row or row[1] != vocab.data_mode:
+        raise ValueError('Registered feed dataset is missing, inactive, or belongs to another data mode.')
+    return row[0]
+
+
 def _group_key(item_sha: str, obs: Observation) -> str:
     """One record per place per source row/document: a record has a single place, and its numeric values hang off it."""
     o = obs.origin
@@ -118,14 +130,14 @@ def store_outcomes(conn, settings: Settings, vocab: Vocabulary, outcomes: list[I
         sha, uri, size = preserve(settings, outcome.item.data)
         with conn.cursor() as cur:
             with as_role(conn, 'ft_admin'):
-                dataset_id = _ensure_dataset(cur, vocab, outcome.item.source)
+                dataset_id = _dataset_for_item(cur, vocab, outcome)
                 stats['aliases_proposed'] = _propose_aliases(cur, vocab, outcome)
             cur.execute('SELECT dataset_key FROM core.datasets WHERE dataset_id = %s', (dataset_id,))
             stats['dataset'] = cur.fetchone()[0]
             with as_role(conn, 'ft_collector'):
-                cur.execute('''INSERT INTO raw.objects(dataset_id, sha256, byte_size, storage_uri, media_type, response_meta, received_at)
-                               VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (dataset_id, sha256) DO NOTHING''',
-                            (dataset_id, sha, size, uri, _media(outcome), json.dumps({'name': outcome.item.name, 'judged_as': outcome.decision.kind}),
+                cur.execute('''INSERT INTO raw.objects(dataset_id, sha256, byte_size, storage_uri, media_type, source_url, response_meta, received_at)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (dataset_id, sha256) DO NOTHING''',
+                            (dataset_id, sha, size, uri, _media(outcome), outcome.item.hints.get('source_url'), json.dumps({'name': outcome.item.name, 'judged_as': outcome.decision.kind}),
                              outcome.item.received_at))
                 cur.execute('SELECT object_id FROM raw.objects WHERE dataset_id = %s AND sha256 = %s', (dataset_id, sha))
                 object_id = cur.fetchone()[0]

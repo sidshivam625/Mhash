@@ -58,7 +58,7 @@ flowchart LR
 | Analyst | Evidence explorer with lexical search, related reports and deterministic comparison; review queue; historical replay; source health; bounded CSV preview/commit and quarantine. |
 | Responder | Assigned field checks, structured observations, browser drafts, submission history, and shared evidence. |
 
-Other implemented components: deterministic flood, wildfire, and tsunami scenario generation with known ground truth; database functions for freshness and bounded graph traversal; a standalone Python shelter evidence/assessment toolkit; and **optional** Vertex embedding search. Ordinary word search works without that integration. See the [feature register](docs/feature-register.md), [application guide](docs/application.md), [public features](docs/public-features.md), and [evidence search](docs/evidence-search.md) for detailed boundaries.
+Other implemented components: deterministic flood, wildfire, and tsunami scenario generation with known ground truth; database functions for freshness and bounded graph traversal; a standalone Python shelter evidence/assessment toolkit; and **optional** Vertex embedding search. Ordinary word search works without that integration. See the [feature register](docs/feature-register.md), [application guide](docs/application.md), [staff assistant and graph](docs/assistant-graph.md), [public features](docs/public-features.md), and [evidence search](docs/evidence-search.md) for detailed boundaries.
 
 ```mermaid
 sequenceDiagram

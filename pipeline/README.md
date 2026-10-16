@@ -24,6 +24,24 @@ python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --l
 python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --model --model-pending
 ```
 
+## Registered feeds
+
+An administrator registers an HTTPS source in `core.datasets` (`source_url`, `update_mode='scheduled'` or `event_driven`), enables its `raw.collector_configs` row with `adapter_key='http_auto'` and an exact `allowed_hosts` entry, and attaches it to an incident in `workspace.incident_feeds`. The dataset and incident must use the same data mode. The collector makes one bounded GET and sends the bytes through the same judge, reader, validation, evidence ledger and optional model stage as file and voice inputs. Schedule repeated invocations at the configured cadence; the command enforces `min_interval_seconds` and `quota_per_day`.
+
+```bash
+python -m signal_pipeline collect-feed --incident INCIDENT_KEY --dataset DATASET_KEY --llm --model
+```
+
+`--llm` enables Gemini for ambiguous or unstructured inputs. Fetched bytes retain their checksum and source URL. A failed fetch records a collection event; source health distinguishes a reachable feed from old observations. Each successful run writes a trace into `pipeline/out/`. Claim inserts update lexical search and the claim graph.
+
+To keep semantic search current after each committed ingestion, run one Vertex indexing worker per incident:
+
+```sh
+npm run evidence:watch -- --incident INCIDENT_KEY --include-live
+```
+
+The worker polls for passages without a current embedding and resumes after interruption; `--poll-ms` and `--delay-ms` control polling and provider call pacing. For live evidence, configure `AI_PROVIDER=vertex`, `AI_SEND_USER_CONTENT=true`, Google Cloud credentials, and `APP_INGEST_DATABASE_URL`. Synthetic incidents do not need `--include-live`. Use `npm run evidence:index -- --incident INCIDENT_KEY --dry-run` to inspect a bounded pending batch without contacting Vertex. Keep the worker supervised in the deployment environment; the feed collector remains a bounded command to schedule per source.
+
 Reports land in `pipeline/out/`: `.md` for people, `.json` for programs, `.trace.json` (every stage of the run, drawn by the website's **Model pipeline** page) and, with `--pdf`, a PDF.
 
 ```bash

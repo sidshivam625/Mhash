@@ -11,8 +11,8 @@ export interface VoiceSession {
   stop: () => void;
 }
 
-export async function startVoiceSession(options: { incident: string; lang: string; onEvent: (event: VoiceEvent) => void }): Promise<VoiceSession> {
-  const { incident, lang, onEvent } = options;
+export async function startVoiceSession(options: { incident: string; lang: string; onEvent: (event: VoiceEvent) => void; staff?: boolean; entityKey?: string }): Promise<VoiceSession> {
+  const { incident, lang, onEvent, staff = false, entityKey = '' } = options;
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot use the microphone.');
 
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
@@ -22,7 +22,7 @@ export async function startVoiceSession(options: { incident: string; lang: strin
   // VITE_VOICE_HOST names the backend directly. Otherwise voice uses the page's own host.
   const voiceHost = (import.meta.env.VITE_VOICE_HOST as string | undefined) || '';
   const scheme = voiceHost || location.protocol === 'https:' ? 'wss' : 'ws';
-  const socket = new WebSocket(`${scheme}://${voiceHost || location.host}/api/live?incident=${encodeURIComponent(incident)}&lang=${encodeURIComponent(lang)}`);
+  const socket = new WebSocket(`${scheme}://${voiceHost || location.host}${staff ? '/api/staff/live' : '/api/live'}?incident=${encodeURIComponent(incident)}&lang=${encodeURIComponent(lang)}${staff && entityKey ? `&entity=${encodeURIComponent(entityKey)}` : ''}`);
   socket.binaryType = 'arraybuffer';
 
   const source = audio.createMediaStreamSource(stream);

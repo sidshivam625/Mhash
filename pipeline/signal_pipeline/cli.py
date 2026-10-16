@@ -4,6 +4,7 @@
   python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --commit   # store as unreviewed evidence
   python -m signal_pipeline run ... --llm                                                  # let Gemini help judge, map columns, extract
   python -m signal_pipeline run ... --model                                                # also run the model stage
+  python -m signal_pipeline collect-feed --incident sim-flood-rich-s42 --dataset feed-key   # one registered HTTPS fetch
   python -m signal_pipeline serve --port 8765                                              # live server for the website's Model pipeline page
 
 Run it from the repository root, so `.env` is found. A dry run is the default on purpose.
@@ -53,6 +54,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument('--label', default='', help='a short name for a published run, e.g. "Flood, voice note, Chronos"')
     r.add_argument('--out', default=str(PIPELINE / 'out'), help='where the report is written')
     r.add_argument('--env', default='.env')
+    cf = sub.add_parser('collect-feed', help='fetch one enabled registered feed and commit it through the pipeline')
+    cf.add_argument('--incident', required=True)
+    cf.add_argument('--dataset', required=True, help='registered dataset key attached to this incident')
+    cf.add_argument('--llm', action='store_true', help='use Gemini for ambiguous or unstructured inputs')
+    cf.add_argument('--model', action='store_true', help='run the optional Chronos and freshness candidate stage')
+    cf.add_argument('--out', default=str(PIPELINE / 'out'))
+    cf.add_argument('--env', default='.env')
     sv = sub.add_parser('serve', help='the live pipeline server that the website Model pipeline page drives (keeps the model loaded)')
     sv.add_argument('--host', default='127.0.0.1')
     sv.add_argument('--port', type=int, default=8765)
@@ -68,6 +76,29 @@ def main(argv: list[str] | None = None) -> int:
     if not settings.db_password:
         print('No database password: run from the repository root where .env is, or set FT_DB_PASSWORD.', file=sys.stderr)
         return 2
+    if args.command == 'collect-feed':
+        from .collect_feed import FeedError, collect_once
+        llm = extractor = None
+        if args.llm:
+            from .llm import GeminiClient
+            llm = GeminiClient(settings)
+            extractor = llm.extractor()
+        try:
+            result, vocab = collect_once(settings, args.incident, args.dataset, llm=llm, extractor=extractor, with_model=args.model)
+        except FeedError as error:
+            print(f'Feed collection {error.outcome}: {error}', file=sys.stderr)
+            return 1
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        stamp = utcnow().strftime('%Y%m%dT%H%M%SZ')
+        names = {k: e.name for k, e in vocab.entities.items()}
+        (out / f'run-{stamp}.json').write_text(json.dumps(to_json(result), indent=1, default=str), encoding='utf-8')
+        from .trace import build_trace, write_trace
+        trace = build_trace(result, settings, names, result.llm_log, result.durations, recorded_label=f'Feed {args.dataset}')
+        write_trace(trace, out, stamp)
+        c = counts(result)
+        print(f'WROTE {c["items"]} item(s), {c["claims_accepted"]} claims; trace: {out / f"run-{stamp}.trace.json"}')
+        return 0
     received = datetime.fromisoformat(args.received_at.replace('Z', '+00:00')) if args.received_at else None
     if received and received.tzinfo is None:
         received = received.replace(tzinfo=timezone.utc)

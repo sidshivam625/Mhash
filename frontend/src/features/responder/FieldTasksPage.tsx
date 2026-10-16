@@ -38,6 +38,8 @@ export function FieldTasksPage() {
               <Panel key={task.task_id} title={task.name} subtitle={task.status.replaceAll('_', ' ')}
                 actions={<Button variant="primary" onClick={() => navigate('/field/submit', { state: { entity_key: task.entity_key, variable_key: task.variable_key } })}>Record an observation →</Button>}>
                 <p>{task.required_observation}</p>
+                {task.reason_codes.length > 0 && <p className="hint">Why this check: {task.reason_codes.map(code => task.reason_descriptions[code] ?? code).join(' · ')}</p>}
+                {task.desired_observation_after && <p className="hint">Observe after {formatWhen(task.desired_observation_after, 'UTC')}</p>}
                 {task.due_at && <p className="hint">Due {formatWhen(task.due_at, 'UTC')} UTC</p>}
               </Panel>
             ))}

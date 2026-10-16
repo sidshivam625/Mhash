@@ -330,7 +330,8 @@ export class Workspace {
       const incident=await this.incident(c,key,user);
       return (await c.query(`SELECT d.dataset_key,d.title,d.update_mode,d.requires_review,h.health,h.last_attempt_at,
         h.last_success_at,h.newest_observation_at FROM core.datasets d LEFT JOIN raw.source_health h USING(dataset_key)
-        WHERE d.dataset_id IN (SELECT dataset_id FROM workspace.incident_channels WHERE incident_id=$1)
+        WHERE d.dataset_id IN (SELECT dataset_id FROM workspace.incident_channels WHERE incident_id=$1
+          UNION SELECT dataset_id FROM workspace.incident_feeds WHERE incident_id=$1)
         ORDER BY d.title`,[incident.incident_id])).rows;
     });
   }
@@ -392,7 +393,10 @@ export class Workspace {
     this.permitted(user,key,['responder']);
     return this.db.transaction('read',async c=>{
       const incident=await this.incident(c,key,user),actor=await this.actor(c,user.actor_key);
-      return (await c.query(`SELECT t.task_id,t.status,t.required_observation,t.variable_key,t.due_at,e.entity_key,e.name
+      return (await c.query(`SELECT t.task_id,t.status,t.required_observation,t.variable_key,t.due_at,t.priority_rank,
+          t.reason_codes,t.desired_observation_after,e.entity_key,e.name,
+          (SELECT coalesce(jsonb_object_agg(rc.code,rc.description),'{}'::jsonb) FROM ref.reason_codes rc
+            WHERE rc.code=ANY(t.reason_codes)) AS reason_descriptions
         FROM analysis.verification_tasks t JOIN core.entities e USING(entity_id)
         JOIN core.entity_incidents ei USING(entity_id)
         WHERE ei.incident_id=$1 AND left(t.dedupe_key,length($3))=$3 AND t.status NOT IN ('resolved','cancelled')

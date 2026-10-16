@@ -281,7 +281,7 @@ export interface AskResult extends Translatable {
 export type VoiceEvent =
   | { type: 'ready'; input_rate: number; output_rate: number; max_seconds: number }
   | { type: 'transcript'; role: 'user' | 'assistant'; text: string }
-  | { type: 'tool'; name: string; args: Record<string, unknown>; lines: string[] }
+  | { type: 'tool'; name: string; args: Record<string, unknown>; lines: string[]; widgets?: { type: string; data: unknown; evidence_ids: number[] }[] }
   | { type: 'turn' }
   | { type: 'interrupted' }
   | { type: 'flag'; reasons: string[]; message: string }

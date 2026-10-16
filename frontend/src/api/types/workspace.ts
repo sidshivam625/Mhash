@@ -189,6 +189,10 @@ export interface FieldCheck {
   required_observation: string;
   variable_key: string | null;
   due_at: string | null;
+  priority_rank: number | null;
+  reason_codes: string[];
+  reason_descriptions: Record<string, string>;
+  desired_observation_after: string | null;
   entity_key: string;
   name: string;
 }

@@ -10,6 +10,7 @@ import { PublicFeatures } from './features/public.js';
 import { Insight } from './features/insight.js';
 import { createLiveBridge } from './features/live.js';
 import { askText } from './features/ask.js';
+import { createStaffAssistant } from './features/staff-assistant.js';
 import { normalizeCode } from './features/cards.js';
 import { createStaticHandler } from './static.js';
 import { createPipelineProxy } from './features/pipeline-proxy.js';
@@ -27,6 +28,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
   // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
   const rate={write:40,login:10,read:120,ai:20,insight:30,...rates};
   const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot),pipeline=createPipelineProxy(pipelineUrl);
+  const staffAssistant=createStaffAssistant({workspace,ai});
   let baseOrigin=origin,live=null;
   // Behind a load balancer the socket address is the balancer's. Only trust X-Forwarded-For when told to.
   const clientIp=req=>(trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
@@ -158,9 +160,14 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         }
       }
 
-      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|tasks|tasks\/resolve|insight\/(?:heatmap|timeline|decay))$/);
+      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|assistant|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|tasks|tasks\/resolve|insight\/(?:heatmap|timeline|decay))$/);
       if(match) {
         const [,key,action,job]=match;
+        if(req.method==='POST' && action==='assistant') {
+          limit(req,'ai',rate.ai);
+          const input=object(await body(req),['question','context','as_of'],['question']);
+          return send(200,await staffAssistant.ask({key,user,question:input.question,context:input.context??{},asOf:input.as_of??null,ip:clientIp(req)}));
+        }
         if(req.method==='GET' && action==='overview') {
           for(const param of url.searchParams.keys()) if(param!=='as_of') fail('Unsupported query parameter.');
           return send(200,await workspace.overview(key,url.searchParams.get('as_of'),user));
@@ -206,7 +213,7 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
   });
   server.requestTimeout=30000;server.headersTimeout=10000;
   if(features && ai && cfg && cfg.live.enabled) {
-    live=createLiveBridge({features,ai,cfg,getOrigin:()=>baseOrigin,clientIp});
+    live=createLiveBridge({features,staffAssistant,userOf,ai,cfg,getOrigin:()=>baseOrigin,clientIp});
     server.on('upgrade',live.handle);
     server.on('close',()=>live.close());
   }

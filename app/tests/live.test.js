@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { loadConfig } from '../config.js';
 import { createLiveBridge } from '../features/live.js';
 
-async function rig(env = {}, { voice = true } = {}) {
+async function rig(env = {}, { voice = true, staff = false } = {}) {
   const cfg = loadConfig({ LIVE_ENABLED: 'true', ...env });
   const seen = { audio: [], responses: [], closed: false, system: null, tools: null, emit: null, tool: [] };
   const features = { features: () => ({ voice }), askTool: async (key, name, args) => { seen.tool.push([key, name, args]); return { found: true, lines: ['Bridge Road: Accessibility blocked, reported 10:40 (1.3 h ago)'] }; } };
@@ -13,15 +13,20 @@ async function rig(env = {}, { voice = true } = {}) {
   const server = http.createServer(), usage = [];
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const bridge = createLiveBridge({ features, ai, cfg, getOrigin: () => origin, clientIp: () => '1.1.1.1', onUsage: u => usage.push(u) });
+  const staffAssistant = staff ? { execute: async (name, args, context) => {
+    seen.tool.push([context.key, name, args]);
+    return { lines: ['North bridge: two reports disagree.'], widgets: [{ type: 'disagreements', data: { cards: [] }, evidence_ids: [17, 19] }] };
+  } } : null;
+  const bridge = createLiveBridge({ features, staffAssistant, userOf: req => req.headers.cookie === 'staff=1'
+    ? { role: 'analyst', incidents: ['flood-1'] } : null, ai, cfg, getOrigin: () => origin, clientIp: () => '1.1.1.1', onUsage: u => usage.push(u) });
   server.on('upgrade', bridge.handle);
-  const connect = (query = 'incident=flood-1&lang=hi', headers = { Origin: origin }) => new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}/api/live?${query}`, { headers });
+  const connect = (query = 'incident=flood-1&lang=hi', headers = { Origin: origin }, path = '/api/live') => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${server.address().port}${path}?${query}`, { headers });
     const frames = []; ws.on('message', (d, bin) => frames.push(bin ? { bin: d } : JSON.parse(d.toString())));
     ws.on('open', () => resolve({ ws, frames })); ws.on('unexpected-response', (_, res) => resolve({ status: res.statusCode })); ws.on('error', reject);
   });
   const stop = async () => { bridge.close(); await new Promise(r => server.close(r)); };
-  return { seen, connect, stop, usage };
+  return { seen, connect, stop, usage, origin };
 }
 const until = async (fn, ms = 2000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timed out'); await new Promise(r => setTimeout(r, 10)); } };
 
@@ -80,4 +85,21 @@ test('per-address session cap is enforced and released on close', async () => {
   a.ws.close(); await until(() => r.seen.closed);
   const b = await r.connect(); assert.ok(b.ws);
   b.ws.close(); await r.stop();
+});
+
+test('staff voice requires a session and sends tool widgets with the spoken facts', async () => {
+  const r = await rig({}, { staff: true });
+  assert.equal((await r.connect('incident=flood-1&lang=en', { Origin: r.origin }, '/api/staff/live')).status, 403);
+  const { ws, frames } = await r.connect('incident=flood-1&lang=en&entity=bridge-1', { Origin: r.origin, Cookie: 'staff=1' }, '/api/staff/live');
+  await until(() => frames.some(f => f.type === 'ready'));
+  assert.match(r.seen.system, /Selected place key: bridge-1/);
+  assert(r.seen.tools.some(tool => tool.name === 'get_disagreements'));
+  r.seen.emit({ type: 'toolCall', calls: [{ id: 's1', name: 'get_disagreements', args: {} }] });
+  await until(() => frames.some(f => f.type === 'tool'));
+  assert.deepEqual(frames.find(f => f.type === 'tool').widgets[0].evidence_ids, [17, 19]);
+  assert.deepEqual(r.seen.responses[0][0].result.lines, ['North bridge: two reports disagree.']);
+  ws.close();
+  await until(() => r.seen.closed);
+  assert.equal(r.usage.at(-1).feature, 'staff_live');
+  await r.stop();
 });

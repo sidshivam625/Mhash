@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { loadEnvFile } from 'node:process';
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
@@ -16,7 +17,7 @@ import { PublicFeatures } from '../features/public.js';
 import { fakeGoogle, signInAs } from './fake-google.js';
 import { parseUsers } from '../auth.js';
 
-loadEnvFile('.env');
+if(existsSync('.env')) loadEnvFile('.env');
 const suffix=randomBytes(5).toString('hex'),scratch=`ft_web_test_${suffix}`;
 const config={host:'127.0.0.1',port:Number(process.env.FT_DB_PORT??55432),user:process.env.FT_DB_OWNER??'ft_owner',password:process.env.FT_DB_PASSWORD};
 const admin=new pg.Client({...config,database:'postgres'});await admin.connect();
@@ -229,6 +230,15 @@ try {
   assert((await req(route+'tasks',undefined,analyst)).data.tasks.some(t=>t.task_id===target.task_id&&t.status==='resolved'));ok('a resolved task leaves the responder list and stays visible to analysts');
   await assert.rejects(db.transaction('review',c=>c.query("UPDATE analysis.verification_tasks SET status='cancelled' WHERE task_id<>$1",[target.task_id])),/permission denied/);
   await assert.rejects(db.transaction('read',c=>c.query("INSERT INTO analysis.verification_tasks(task_key,dedupe_key,entity_id,variable_key,run_mode,required_observation,priority_policy) SELECT 'x','x',entity_id,'accessibility','synthetic_scenario','x','x' FROM core.entities LIMIT 1")),/permission denied/);ok('the web logins cannot create or close tasks themselves; only the engine role can');
+  const graphCoverage=(await owner.query(`SELECT count(*)::integer AS total,
+    count(*) FILTER (WHERE NOT EXISTS (
+      SELECT 1 FROM analysis.nodes claim_node
+      JOIN analysis.relations relation ON relation.from_node_id=claim_node.node_id
+      JOIN analysis.nodes entity_node ON entity_node.node_id=relation.to_node_id
+      WHERE claim_node.claim_id=claim.claim_id AND entity_node.entity_id=claim.entity_id
+        AND relation.relation_type='ABOUT' AND relation.method='database:claim-entity-v1'
+    ))::integer AS missing FROM analysis.claims claim`)).rows[0];
+  assert(graphCoverage.total>0);assert.equal(graphCoverage.missing,0);ok('backfilled and newly inserted claims have provenance links in the graph');
   console.log(`Integration checks passed: ${checks}`);
   if(process.env.APP_BROWSER_TEST==='1') {
     console.log(`Disposable browser test workspace: ${base}`);
