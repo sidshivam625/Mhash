@@ -1,8 +1,8 @@
-.assistant-page { max-width: 1500px; min-height: calc(100vh - 180px); }
-.assistant-conversation { display: flex; flex-direction: column; flex: 1; min-height: 640px; }
+.assistant-page { max-width: 1500px; height: calc(100vh - 115px); min-height: 560px; }
+.assistant-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .assistant-conversation .panel__body { display: flex; flex: 1; min-height: 0; }
 .assistant-workspace { display: flex; flex-direction: column; gap: var(--space-3); flex: 1; min-width: 0; min-height: 0; }
-.assistant-scroll { flex: 1; min-height: 280px; max-height: min(64vh, 900px); overflow-y: auto; padding: var(--space-2); }
+.assistant-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-2); }
 .assistant-voice { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-surface-elevated); font-size: var(--font-size-sm); }
 .assistant-voice--live, .assistant-voice--speaking { border-color: var(--color-accent-primary-border); }
 .assistant-voice-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-text-muted); flex: none; }
@@ -39,7 +39,7 @@
 .assistant-form .row { align-items: stretch; }
 .assistant-form .input { flex: 1; min-width: 0; }
 @media (max-width: 640px) {
-  .assistant-page { min-height: 0; }
+  .assistant-page { height: auto; min-height: 0; }
   .assistant-conversation { min-height: 0; }
   .assistant-scroll { max-height: 60vh; }
   .assistant-turn--user { margin-left: 0; }
