@@ -397,11 +397,41 @@ def read_news(item: RawItem, decision: JudgeDecision, vocab: Vocabulary, extract
     return out
 
 
-def read_audio(item: RawItem, decision: JudgeDecision, vocab: Vocabulary, *_: Any) -> ItemOutcome:
-    out = ItemOutcome(item, decision)
+def read_audio(item: RawItem, decision: JudgeDecision, vocab: Vocabulary, extractor: Any | None = None, settings: Any = None, llm: Any | None = None) -> ItemOutcome:
+    out = ItemOutcome(item, decision, modality='speech')
+    if llm is not None and hasattr(llm, 'generate_json'):
+        return _read_speech(out, item, vocab, extractor, settings, llm)
     out.notes.append('audio is preserved but not read: no speech-to-text provider is configured. Transcribe it (Google Speech-to-Text or Gemini) '
                      'and submit the transcript as text; the transcript goes through exactly the same checks, with uncertain speech marked unverified.')
     out.rejections.append(Rejection('audio_needs_transcription', item.name, f'{len(item.data)} bytes'))
+    return out
+
+
+def _read_speech(out: ItemOutcome, item: RawItem, vocab: Vocabulary, extractor: Any | None, settings: Any, llm: Any) -> ItemOutcome:
+    from .stt import UNCLEAR, transcribe
+    try:
+        transcript = transcribe(llm, item.name, item.data)
+    except Exception as error:                                  # a failed call is shown, never swallowed
+        out.notes.append(f'speech-to-text failed ({type(error).__name__}: {str(error)[:120]}). The recording is preserved; nothing was read from it.')
+        out.rejections.append(Rejection('audio_transcription_failed', item.name, str(error)[:200]))
+        return out
+    out.extra['transcript'] = {'text': transcript.text, 'language': transcript.language, 'segments': transcript.segments, 'unclear': transcript.unclear_count}
+    if not transcript.speech_found:
+        out.notes.append(transcript.note or 'no intelligible speech was found in the recording')
+        out.rejections.append(Rejection('no_speech_found', item.name, transcript.note or 'the transcriber heard no speech'))
+        return out
+    out.notes.append(f'speech transcribed by Gemini ({transcript.language or "language unknown"}); {transcript.unclear_count} stretch(es) it could not make out. '
+                     'Claims from speech are never more than reviewable evidence, and any claim touching an unclear stretch is unverified.')
+    before = len(out.observations)
+    read_text_document(out, transcript.text, vocab, extractor, settings, None, {'audio': item.name}, label='speech')
+    # a claim is held back when its quote lies inside a stretch the transcriber flagged, or contains an [unclear] marker
+    shaky = [s['text'] for s in transcript.segments if not s['clear'] or UNCLEAR in s['text']]
+    for obs in out.observations[before:]:
+        obs.warnings.append('from_speech')
+        passage = obs.passage or ''
+        if UNCLEAR in passage or any(passage in s or s in passage for s in shaky if s):
+            obs.assertion = 'unverified'
+            obs.warnings.append('uncertain_speech')
     return out
 
 
@@ -427,5 +457,5 @@ def read(item: RawItem, decision: JudgeDecision, vocab: Vocabulary, *, extractor
     if kind == 'pdf_report':
         return read_pdf(item, decision, vocab, extractor, settings)
     if kind == 'audio':
-        return read_audio(item, decision, vocab)
+        return read_audio(item, decision, vocab, extractor, settings, llm)
     return read_unknown(item, decision)

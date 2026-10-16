@@ -44,6 +44,11 @@ const RULES = {
     ['order', /\b(mandatory|evacuation order|ordered to evacuate|must evacuate)\b/],
     ['warning', /\b(warning|evacuate|evacuation)\b/]] }
 };
+// "Road R12 is not open" says the opposite of "open", and "not closed" the opposite of "closed". Reading either as the plain state would
+// match the message to a report that says the reverse, so a negated state is never turned into a value: it is reported as not matched.
+const NEGATED_BEFORE = /\b(?:not|no longer|never|isn'?t|aren'?t|wasn'?t|weren'?t|hasn'?t|haven'?t|cannot|can'?t|won'?t|nor|without)\s+(?:\w+\s+){0,2}$/;
+const NEGATED_EXPLANATION = 'The message says this is NOT the case. We compare only what a message says the state is, so we do not match a negated statement against our reports.';
+const isNegated = (lower, re) => { const m = re.exec(lower); return Boolean(m) && NEGATED_BEFORE.test(lower.slice(0, m.index)); };
 const CAPACITY = /(\d{1,5})\s*(?:spaces?|beds?|places?|seats?|people)\s*(?:left|remaining|available|free)/;
 
 export function extractClaimsLocal(text, { entities, tracked }) {
@@ -56,6 +61,7 @@ export function extractClaimsLocal(text, { entities, tracked }) {
     for (const [variable, rule] of Object.entries(RULES)) {
       if (!rule.types.includes(entity.entity_type) || !tracked.has(`${entity.entity_key}|${variable}`)) continue;
       const hit = rule.values.find(([, re]) => re.test(lower));
+      if (hit && isNegated(lower, hit[1])) { claims.push({ quote: s, entity_key: entity.entity_key, variable_key: variable, unmapped: NEGATED_EXPLANATION }); break; }
       if (hit) { claims.push({ quote: s, entity_key: entity.entity_key, variable_key: variable, value: hit[0], time_phrase: s }); break; }
     }
     const cap = lower.match(CAPACITY);
@@ -86,13 +92,14 @@ export const EXTRACT_SCHEMA = {
   properties: {
     card_code: { type: 'string', description: 'A code like FF-ABCD2345 if one is visible, else empty.' },
     transcript: { type: 'string', description: 'The text of the message as written, if the input was an image. Empty otherwise.' },
-    claims: { type: 'array', maxItems: 12, items: { type: 'object', additionalProperties: false, required: ['quote', 'place', 'property', 'value'],
-      properties: { quote: { type: 'string' }, place: { type: 'string' }, property: { type: 'string' }, value: { type: 'string' }, time_phrase: { type: 'string', description: 'When the message says this was true, in English, e.g. "3 hours ago" or "10:15". Empty if not stated.' } } } }
+    claims: { type: 'array', maxItems: 12, items: { type: 'object', additionalProperties: false, required: ['quote', 'place', 'property', 'value', 'negated'],
+      properties: { quote: { type: 'string' }, place: { type: 'string' }, property: { type: 'string' }, value: { type: 'string' }, negated: { type: 'boolean', description: 'True when the message says this is NOT the case, for example "is not open" or "no longer closed". Give the value as written, without the negation.' }, time_phrase: { type: 'string', description: 'When the message says this was true, in English, e.g. "3 hours ago" or "10:15". Empty if not stated.' } } } }
   }
 };
 export const EXTRACT_SYSTEM = `You read a forwarded message about a disaster and list the factual claims it makes about specific places.
 Copy only what the message says. Do not judge whether it is true. Do not add places, values or times that are not in the message.
 For each claim give: the exact quote, the place name as written, the property (for example road access, shelter status, evacuation status, capacity, water level), the value as written, and the time the message says it applies to (translated to English, empty if none stated).
+If a statement is negated ("is not open", "no longer closed", "was never flooded"), set negated to true and give the value without the negation.
 The message may be in any language; keep the quote in the original language and write place, property, value and time in English where you can.`;
 
 export function mapModelClaims(modelClaims, { entities, vocabulary, tracked }) {
@@ -100,6 +107,7 @@ export function mapModelClaims(modelClaims, { entities, vocabulary, tracked }) {
   for (const c of modelClaims ?? []) {
     const entity = matchEntity(`${c.place} ${c.quote}`, entities);
     if (!entity) { out.push({ quote: c.quote, unmapped: 'We could not match this to a place we track.' }); continue; }
+    if (c.negated === true) { out.push({ quote: c.quote, entity_key: entity.entity_key, unmapped: NEGATED_EXPLANATION }); continue; }
     const val = String(c.value).trim();
     const candidates = [...vocabulary.values()].filter(v => tracked.has(`${entity.entity_key}|${v.variable_key}`));
     const scored = candidates.map(v => [v, propertyScore(c.property, v)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);

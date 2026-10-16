@@ -16,7 +16,7 @@ import json
 import tempfile
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -83,7 +83,19 @@ def service_config(registry: dict[str, Any], vocab: Vocabulary, sources: list[st
     return {'properties': properties, 'grids': grids, 'source_origins': {s: f'origin-{s}' for s in sources}, 'frontend': {}}
 
 
-def build_service(settings: Settings, config: dict[str, Any], state_dir: Path, *, provider_kind: str = 'chronos', device: str = 'cpu'):
+# Loaded parts kept between runs in a long-lived process (the live pipeline server). The bundle and Chronos-2 are read-only at inference,
+# so reusing them changes nothing but the minute it takes to load them. The journal (JournalService) is still rebuilt every run.
+_LOADED: dict[tuple, tuple[Any, Any, str]] = {}
+
+
+def is_loaded(provider_kind: str = 'chronos', device: str = 'cpu') -> bool:
+    return (provider_kind, device) in _LOADED
+
+
+def load_parts(settings: Settings, *, provider_kind: str = 'chronos', device: str = 'cpu', keep: bool = False):
+    """The frozen bundle and the forecaster. `keep=True` remembers them for the next run."""
+    if (provider_kind, device) in _LOADED:
+        return _LOADED[(provider_kind, device)]
     use_model_package(settings)
     if settings.model_bundle is None:
         raise ModelUnavailable('The model bundle was not found (03_checkpoint/bundle). Set FEELFREE_BUNDLE.')
@@ -106,6 +118,14 @@ def build_service(settings: Settings, config: dict[str, Any], state_dir: Path, *
             raise ModelUnavailable(f'Chronos could not be loaded ({type(error).__name__}: {str(error)[:160]}). '
                                    'Run feelfree/tools/download_chronos.py once, then try again.') from error
         label = f'Chronos-2 {bundle.manifest["chronos"]["revision"][:8]} on {device}'
+    if keep:
+        _LOADED[(provider_kind, device)] = (bundle, provider, label)
+    return bundle, provider, label
+
+
+def build_service(settings: Settings, config: dict[str, Any], state_dir: Path, *, provider_kind: str = 'chronos', device: str = 'cpu', keep: bool = False):
+    bundle, provider, label = load_parts(settings, provider_kind=provider_kind, device=device, keep=keep)   # also puts the package on the path
+    from feelfree.production_service import JournalService
     service = JournalService(state_dir, config, assessor=bundle.assessor, provider=provider, model_id=bundle.manifest['bundle_id'],
                              clock=lambda: iso(datetime.now(timezone.utc)), mode='historical_provided')
     return service, bundle, label
@@ -179,6 +199,13 @@ def decide(service, entities: list[str], episode: str, cutoff: datetime) -> dict
     return out
 
 
+def _interval(value: Any) -> list[float] | None:
+    """A calibrated interval is only drawn when it really is a (low, high) pair of numbers; the package may give a status instead."""
+    if isinstance(value, (list, tuple)) and len(value) == 2 and all(isinstance(x, (int, float)) for x in value):
+        return [round(float(x), 4) for x in value]
+    return None
+
+
 def explain(decisions: dict[str, dict[str, Any]], evidence_to_claim: dict[str, str], vocab: Vocabulary, observed: dict[str, datetime] | None = None,
             horizons=(3600, 6 * 3600, 24 * 3600)) -> list[dict[str, Any]]:
     """One row per place+property: the model's view of the latest claim, in the units and words a reader uses."""
@@ -206,12 +233,19 @@ def explain(decisions: dict[str, dict[str, Any]], evidence_to_claim: dict[str, s
                    'reasons': list(a.get('reasons', [])), 'meaning': a.get('uncertainty_meaning')}
             if curve:
                 row['still_applies_in'] = {f'{int(h / 3600)}h': curve[min(len(curve) - 1, round(h / step))] for h in horizons}
+                # whole curves for the pipeline view: entry i is i grid steps (15 minutes each) after now; three ensemble members and their spread
+                row['curve'] = [round(x, 3) for x in curve]
+                row['members'] = [[round(x, 3) for x in member] for member in a.get('member_curves', [])]
+                row['spread'] = [round(x, 3) for x in spread]
+                row['losing_by_horizon'] = item.get('losing_relevance_by_horizon')
             f = forecasts.get(prop)
             if f:
                 med = {p['horizon_seconds']: p for p in f['points']}
                 row['forecast'] = {f'{int(h / 3600)}h': {'median': med[h]['median'], 'p10_p90': [med[h]['quantiles'][0], med[h]['quantiles'][-1]],
                                                           'calibrated_90': med[h].get('calibrated_interval')} for h in horizons if h in med}
                 row['forecast_unit'] = f['unit']
+                row['forecast_series'] = [{'h': p['horizon_seconds'], 'median': round(p['median'], 4), 'p10': round(p['quantiles'][0], 4), 'p90': round(p['quantiles'][-1], 4),
+                                           'cal': _interval(p.get('calibrated_interval'))} for p in f['points']]
                 row['forecast_calibration'] = f.get('calibration_status')
             results.append(row)
         pic = decision.get('picture') or {}
@@ -264,9 +298,86 @@ def persist_assessments(conn, vocab: Vocabulary, results: list[dict[str, Any]], 
     return written
 
 
+# ------------------------------------------------------------------------------------------------ what the pipeline view draws
+def preview_rows(outcomes: list[Any], now: datetime) -> list[dict[str, Any]]:
+    """The readings of THIS run, shaped like stored claims, so a dry run can show the model what it would see. Nothing is written.
+
+    Their ids are negative (never a real claim id) and their review state is 'preview'. They enter at the moment we received them.
+    """
+    rows, n = [], 0
+    for outcome in outcomes:
+        for obs in outcome.observations:
+            if obs.assertion != 'observation' or obs.entity_key is None or obs.observed_at is None:
+                continue
+            n -= 1
+            numeric = isinstance(obs.value, (int, float))
+            rows.append({'claim_id': n, 'entity_key': obs.entity_key, 'variable_key': obs.variable_key, 'value_num': float(obs.value) if numeric else None,
+                         'value_text': None if numeric else str(obs.value), 'unit_key': obs.unit_key, 'observed_end': obs.observed_at,
+                         'knowledge_at': max(outcome.item.received_at, obs.observed_at), 'title': outcome.item.source, 'review_state': 'preview'})
+    return rows
+
+
+def describe_bundle(settings: Settings) -> dict[str, Any]:
+    """What the pipeline view shows about the model's parts, read from the bundle itself."""
+    info: dict[str, Any] = {'heads': {'members': None, 'features': None, 'calibration': None}}
+    try:
+        heads = json.loads((settings.model_bundle / 'heads' / 'manifest.json').read_text(encoding='utf-8'))
+        info['heads'] = {'members': sum(1 for k in heads['artifacts'] if k.startswith('member_')), 'features': len(heads.get('feature_names', [])),
+                         'calibration': heads.get('calibration_status')}
+    except Exception:
+        pass
+    return info
+
+
+def build_charts(results: list[dict[str, Any]], rows: list[dict[str, Any]], vocab: Vocabulary, limit: int = 8) -> list[dict[str, Any]]:
+    """The few place+property pictures worth drawing: what we held, what Chronos expects, how long each source's report still applies.
+
+    Ranked: a forecast first, then more sources, then more disagreement between the three ensemble members. Everything else stays in the table.
+    """
+    series: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
+    for r in results:
+        if r.get('curve'):
+            series[(r['entity_key'], r['property'])].append(r)
+    held: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        held[(row['entity_key'], row['variable_key'])].append(row)
+    by_claim = {f'claim-{row["claim_id"]}': row for row in rows}
+
+    def value_of(claim_id):
+        row = by_claim.get(claim_id) or {}
+        return row.get('value_num') if row.get('value_num') is not None else row.get('value_text')
+
+    def rank(item):
+        entries = item[1]
+        return (any(e.get('forecast_series') for e in entries), len(entries), max((max(e['spread'] or [0]) for e in entries), default=0))
+    charts = []
+    for (entity, prop), entries in sorted(series.items(), key=rank, reverse=True)[:limit]:
+        forecast = next((e for e in entries if e.get('forecast_series')), None)
+        variable = vocab.variables[prop]
+        history = sorted(held[(entity, prop)], key=lambda r: r['observed_end'])[-120:]
+        charts.append({
+            'place': vocab.entities[entity].name, 'entity_key': entity, 'property': prop, 'kind': variable.kind, 'unit': variable.unit_key,
+            'history': [{'t': iso(h['observed_end']), 'v': h['value_num'] if h['value_num'] is not None else h['value_text'], 'source': slug(h['title']), 'review': h['review_state']} for h in history],
+            'forecast': forecast['forecast_series'] if forecast else None, 'forecast_unit': forecast.get('forecast_unit') if forecast else None,
+            'sources': [{'source': e['source'], 'claim_value': value_of(e['claim_id']),
+                         'claim_observed_at': iso(by_claim[e['claim_id']]['observed_end']) if e['claim_id'] in by_claim else None,
+                         'still_applies_now': e['still_applies_now'], 'curve': e['curve'], 'members': e['members'], 'spread': e['spread'],
+                         'losing_relevance': e['losing_relevance'], 'losing_by_horizon': e.get('losing_by_horizon')} for e in entries]})
+    return charts
+
+
 # ------------------------------------------------------------------------------------------------ the stage
 def run_model_stage(conn, settings: Settings, vocab: Vocabulary, *, commit: bool = False, cutoff: datetime | None = None, include_pending: bool = False,
-                    provider_kind: str = 'chronos', device: str = 'cpu') -> dict[str, Any]:
+                    provider_kind: str = 'chronos', device: str = 'cpu', preview: list[Any] | None = None, keep_loaded: bool = False,
+                    emit: Any = None, focus: set[str] | None = None, history_hours: float | None = None) -> dict[str, Any]:
+    """`emit`: optional callback for live progress (model load, journal feed, decision). `keep_loaded`: reuse the loaded model next run.
+
+    `focus` (live runs): judge only the places this run's inputs mention, and `history_hours` of evidence before the cutoff, so a person
+    waiting on the page gets an answer in seconds rather than the minutes a whole incident's journal takes to rebuild.
+
+    `preview`: this run's outcomes, shown to the model as if just received (a dry run's way of seeing what it would conclude)."""
+    import time
+    emit = emit or (lambda _event: None)
     registry = load_registry()
     covered = [k for k in registry['properties'] if k in vocab.variables and any(v == k for _, v in vocab.inventory)]
     summary: dict[str, Any] = {'status': 'not run', 'note': '', 'streams': [], 'results': [], 'skipped': {}}
@@ -276,27 +387,72 @@ def run_model_stage(conn, settings: Settings, vocab: Vocabulary, *, commit: bool
     from .db import server_now
     cutoff = cutoff or server_now(conn)
     rows = fetch_rows(conn, vocab, covered, cutoff, include_pending)
+    fresh = [r for r in preview_rows(preview, cutoff) if r['variable_key'] in covered] if preview else []
+    rows = sorted(rows + fresh, key=lambda r: (r['knowledge_at'], r['claim_id']))
+    held_back = 0
+    if focus:
+        kept = [r for r in rows if r['entity_key'] in focus]
+        held_back, rows = len(rows) - len(kept), kept
+    if history_hours:
+        since = cutoff - timedelta(hours=history_hours)
+        kept = [r for r in rows if r['claim_id'] < 0 or r['observed_end'] >= since]
+        held_back, rows = held_back + len(rows) - len(kept), kept
+    preview_note = ''
+    if fresh:
+        # The forecaster builds its grid from readings that were READY at the start of a 15-minute step, so readings that arrive a minute after a
+        # boundary only count from the next one. Ask at the first step after they arrived, and say so, rather than decide at a moment that would
+        # silently ignore them.
+        step = registry['step_seconds']
+        boundary = (int(max(r['knowledge_at'] for r in fresh).timestamp()) // step + 1) * step
+        cutoff = max(cutoff, datetime.fromtimestamp(boundary, tz=timezone.utc) + timedelta(seconds=1))
+        preview_note = (f'The model was asked at {cutoff:%H:%M} UTC, the first 15-minute step after these readings arrived: the forecaster only uses readings that were '
+                        'ready at the start of a step.')
     if not rows:
         summary.update(status='no evidence', note=f'no reviewed claims about {", ".join(covered)} were known by {cutoff:%d %b %H:%M UTC}'
                        + ('' if include_pending else '. Claims still waiting for review are not shown to the model (use --model-pending to include them for a demo)'))
         return summary
     sources = sorted({slug(r['title']) for r in rows})
+    clock, timing = time.monotonic, {}
     try:
         with tempfile.TemporaryDirectory(prefix='signal-model-') as state:
-            service, bundle, label = build_service(settings, service_config(registry, vocab, sources), Path(state), provider_kind=provider_kind, device=device)
+            started = clock()
+            warm = is_loaded(provider_kind, device)
+            emit({'type': 'model', 'phase': 'load', 'status': 'running', 'warm': warm, 'claims': len(rows), 'preview': len(fresh), 'cutoff': cutoff.isoformat()})
+            service, bundle, label = build_service(settings, service_config(registry, vocab, sources), Path(state), provider_kind=provider_kind, device=device, keep=keep_loaded)
+            timing['load_ms'] = int((clock() - started) * 1000)
+            emit({'type': 'model', 'phase': 'load', 'status': 'done', 'warm': warm, 'ms': timing['load_ms'], 'label': label})
+            started = clock()
+            emit({'type': 'model', 'phase': 'feed', 'status': 'running', 'claims': len(rows)})
             evidence_to_claim, skipped = feed(service, registry, vocab, rows, vocab.incident_key)
+            timing['feed_ms'] = int((clock() - started) * 1000)
+            emit({'type': 'model', 'phase': 'feed', 'status': 'done', 'ms': timing['feed_ms'], 'fed': len(evidence_to_claim), 'skipped': skipped})
+            started = clock()
             entities = sorted({r['entity_key'] for r in rows})
+            emit({'type': 'model', 'phase': 'decide', 'status': 'running', 'entities': len(entities)})
             decisions = decide(service, entities, vocab.incident_key, cutoff)
+            timing['decide_ms'] = int((clock() - started) * 1000)
+            emit({'type': 'model', 'phase': 'decide', 'status': 'done', 'ms': timing['decide_ms'], 'entities': len(entities)})
             results = explain(decisions, evidence_to_claim, vocab, {f'claim-{r["claim_id"]}': r['observed_end'] for r in rows})
             service_id = bundle.manifest['bundle_id']
+            chronos = dict(bundle.manifest['chronos'])
     except ModelUnavailable as error:
         summary.update(status='unavailable', note=str(error))
         return summary
     pending = sum(1 for r in rows if r['review_state'] == 'pending')
-    if commit:
+    if commit and conn.closed:
+        summary['assessments_written'] = 0
+        summary['persist_note'] = 'the database connection was lost during the model stage; nothing from it was stored'
+    elif commit:
         summary['assessments_written'] = persist_assessments(conn, vocab, results, rows, cutoff, service_id, label)
+    conflicts: dict[str, int] = defaultdict(int)
+    for decision in decisions.values():
+        for c in (decision.get('conflicts', []) if isinstance(decision, dict) else []):
+            conflicts[f'{c["kind"]}{" (dependent)" if c.get("dependent") else ""}'] += 1
     summary.update(status='candidate results (bundle not release-verified)', note=f'{label}; bundle {service_id[:12]}', skipped=skipped, results=results,
-                   fed=len(evidence_to_claim), claims_considered=len(rows), pending_included=pending, cutoff=cutoff.isoformat(), sources_assumed_independent=sources)
+                   fed=len(evidence_to_claim), claims_considered=len(rows), pending_included=pending, preview_included=len(fresh), cutoff=cutoff.isoformat(),
+                   preview_note=preview_note, focus=sorted(focus or []), history_hours=history_hours, held_back=held_back, sources_assumed_independent=sources, timing=timing, conflicts=dict(conflicts), forecasts=sum(1 for r in results if r.get('forecast_series')),
+                   bundle={'id': service_id, 'provider': label, 'device': device, 'chronos': chronos, **describe_bundle(settings)},
+                   charts=build_charts(results, rows, vocab))
     summary['streams'] = describe(results)
     return summary
 

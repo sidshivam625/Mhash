@@ -12,6 +12,7 @@ import { createLiveBridge } from './features/live.js';
 import { askText } from './features/ask.js';
 import { normalizeCode } from './features/cards.js';
 import { createStaticHandler } from './static.js';
+import { createPipelineProxy } from './features/pipeline-proxy.js';
 import { contentSecurityPolicy } from './csp.js';
 import { SignInError, authFromEnv } from './auth.js';
 
@@ -22,10 +23,10 @@ const PUBLIC_POST=/^\/api\/incidents\/([a-z0-9_.:-]+)\/(cards|explain|brief|rumo
 // First stack frame of an unexpected error, so a 503 in the logs points at a line of code.
 const errorLocation=error=>error?.stack?.split('\n')[1]?.trim()??'';
 
-export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,origin,secureCookies=false,trustProxy=false,authMode='none',google=null,rates={},webRoot=fileURLToPath(WEB_ROOT)}) {
+export function createApp({workspace,features=null,insight=null,ai=null,cfg=null,origin,secureCookies=false,trustProxy=false,authMode='none',google=null,rates={},webRoot=fileURLToPath(WEB_ROOT),pipelineUrl=''}) {
   // Requests per client per minute. Overridable so tests, which make many requests from one address, are not throttled.
   const rate={write:40,login:10,read:120,ai:20,insight:30,...rates};
-  const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot);
+  const sessions=new Map(),limits=new Map(),serveWeb=createStaticHandler(webRoot),pipeline=createPipelineProxy(pipelineUrl);
   let baseOrigin=origin,live=null;
   // Behind a load balancer the socket address is the balancer's. Only trust X-Forwarded-For when told to.
   const clientIp=req=>(trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
@@ -75,6 +76,12 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
       if(req.method==='POST') {
         if(req.headers.origin!==baseOrigin) fail('Request origin is not allowed.',403);
         limit(req,'write',rate.write);
+      }
+      // ---- the live pipeline (Python, see features/pipeline-proxy.js): streamed through, not parsed here ----
+      if(url.pathname.startsWith('/api/pipeline/')) {
+        if(!pipeline) return send(503,{error:'The live pipeline is not connected on this site. The recorded runs are shown instead.',offline:true});
+        limit(req,'pipeline',rate.read);
+        return await pipeline(req,res,url,user);
       }
       if(url.pathname==='/api/session' && req.method==='GET') return send(200,{auth_mode:authMode,user:user?{role:user.role,name:user.name,incidents:user.incidents}:null});
       if(url.pathname==='/api/session' && req.method==='POST') {
@@ -218,7 +225,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)) {
   const workspace=new Workspace(db,{dataDir:process.env.APP_DATA_DIR??'.data',defaultTimeZone:cfg.timeZone,ai});
   const features=new PublicFeatures({workspace,db,cfg,ai});
   const insight=new Insight({workspace,db,cfg});
-  const server=createApp({workspace,features,insight,ai,cfg,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy,authMode:auth.mode,google:auth.google});
+  const server=createApp({workspace,features,insight,ai,cfg,origin:process.env.APP_ORIGIN||cfg.baseUrl||undefined,secureCookies:process.env.APP_SECURE_COOKIES==='true',trustProxy:cfg.trustProxy,authMode:auth.mode,google:auth.google,pipelineUrl:process.env.PIPELINE_URL||''});
   const host=cfg.host;
   server.listen(port,host,()=>console.log(`FeelFree workspace: http://${host}:${port}  (AI: ${cfg.ai.provider}, voice: ${cfg.live.enabled?'on':'off'}, routes: ${cfg.routes.provider})`));
   const shutdown=()=>server.close(()=>db.close().then(()=>process.exit(0)));

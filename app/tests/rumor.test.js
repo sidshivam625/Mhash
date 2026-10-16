@@ -77,3 +77,21 @@ test('headline summarises verdicts and mentions copying', () => {
   assert.match(headline([{ verdict: 'matches_latest' }, { verdict: 'outdated' }], [{}]), /1 match our newest reports; 1 describe something that has since changed\. The wording closely copies/);
   assert.match(headline([], []), /could not find a claim/);
 });
+
+test('a negated state is never read as the plain state', () => {
+  const read = text => extractClaimsLocal(text, { entities, tracked });
+  // the bug: "is not open" used to be read as open and matched a report that says open
+  for (const text of ['Bridge Road is not open.', 'Bridge Road is no longer open', "Bridge Road isn't open", 'Bridge Road is not yet open', 'Bridge Road is not closed', 'Hill Road is not blocked']) {
+    const [claim] = read(text);
+    assert.ok(claim.unmapped && claim.value === undefined, text);          // reported as not matched, never as open/blocked
+  }
+  assert.equal(read('Govt School Shelter is not accepting more people')[0].value, 'full_intake_paused');   // "not accepting" is itself the full wording
+  assert.equal(read('Bridge Road is open')[0].value, 'open');
+  assert.equal(read('Bridge Road is closed')[0].value, 'blocked');
+  assert.equal(read('Bridge Road is not closed but Hill Road is open').length, 1);       // one sentence, one claim: the negated one is not guessed at
+  // the model path: a claim the model marks negated is not mapped either
+  const out = mapModelClaims([{ quote: 'Bridge Road is not open', place: 'Bridge Road', property: 'road access', value: 'open', negated: true },
+    { quote: 'Bridge Road is open', place: 'Bridge Road', property: 'road access', value: 'open', negated: false }], { entities, vocabulary, tracked });
+  assert.ok(out[0].unmapped);
+  assert.equal(out[1].value, 'open');
+});

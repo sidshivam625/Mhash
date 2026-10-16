@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from signal_pipeline.config import REPO, Settings                       # noqa: 
 from signal_pipeline.items import RawItem                               # noqa: E402
 from signal_pipeline.run import run                                     # noqa: E402
 
-ENV = REPO / '.env'
+ENV = Path(os.environ.get('SIGNAL_ENV_FILE') or REPO / '.env')         # another worktree's .env can be named instead of copied
 pytestmark = pytest.mark.skipif(not ENV.is_file(), reason='no .env with database credentials')
 INCIDENT = 'demo-flood-01'
 
@@ -39,7 +40,7 @@ def scratch(tmp_path_factory):
     admin.cursor().execute(f'CREATE DATABASE {name}')
     try:
         for task in ('migrate', 'fixtures'):
-            done = subprocess.run(['docker', 'compose', 'run', '--rm', '-e', f'PGDATABASE={name}', task], cwd=REPO, capture_output=True, text=True, timeout=300)
+            done = subprocess.run(['docker', 'compose', '--env-file', str(ENV.resolve()), 'run', '--rm', '-e', f'PGDATABASE={name}', task], cwd=REPO, capture_output=True, text=True, timeout=300)
             if done.returncode != 0:
                 pytest.skip(f'could not build the scratch database ({task}): {done.stderr[-300:]}')
         yield dataclasses.replace(base, db_name=name, data_dir=tmp_path_factory.mktemp('raw'))
@@ -159,3 +160,36 @@ def test_model_stage_judges_stored_evidence_and_keeps_candidate_assessments_apar
         assert again['assessments_written'] == 0                                                           # same evidence + cutoff: nothing new
     finally:
         conn.close()
+
+
+def test_a_dry_run_can_show_the_model_its_own_new_readings_and_still_write_nothing(scratch):
+    """The demo path: --model on a dry run. The run's readings reach the model as preview rows; the database is exactly as it was."""
+    from signal_pipeline.config import use_model_package
+    base = Settings.load(ENV)
+    if base.model_home is None or base.model_bundle is None:
+        pytest.skip('model package or bundle not found')
+    use_model_package(base)
+    pytest.importorskip('feelfree', reason='model package not importable here')
+
+    received = datetime.now(timezone.utc)
+    start = received - timedelta(hours=13)
+    readings = [{'time': (start + timedelta(minutes=15 * i)).strftime('%Y-%m-%dT%H:%M:%SZ'), 'value': 30 + (i % 4)} for i in range(49)]
+    series = json.dumps({'station': 'Shelter A (fictional)', 'parameter': 'beds free', 'readings': readings}).encode()
+    item = RawItem('preview_beds.json', series, 'Preview feed (test)', received, {})
+    counts = 'SELECT (SELECT count(*) FROM core.records), (SELECT count(*) FROM analysis.claims), (SELECT count(*) FROM analysis.assessment_versions)'
+    before = sql(scratch, counts)[0]
+
+    result, _ = run(scratch, INCIDENT, [item], commit=False, with_model=True, model_options={'provider_kind': 'fixture', 'include_pending': False})
+    model = result.model
+    assert model['status'].startswith('candidate') and model['preview_included'] == 49
+    assert model['bundle']['heads']['members'] == 3 and model['bundle']['heads']['features'] == 48
+    assert set(model['timing']) == {'load_ms', 'feed_ms', 'decide_ms'}
+    chart = next(c for c in model['charts'] if c['property'] == 'capacity_remaining')
+    assert sum(1 for h in chart['history'] if h['review'] == 'preview') == 49                       # the new readings are drawn, marked as this run's
+    assert all(len(s['curve']) == 97 and len(s['members']) == 3 for s in chart['sources'])         # a 24-hour curve and three ensemble members each
+    assert result.durations['model_ms'] > 0 and result.durations['total_ms'] >= result.durations['model_ms']
+    assert sql(scratch, counts)[0] == before                                                        # nothing written, not even a candidate assessment
+
+    # --no-preview: the model sees only what the database already holds
+    result, _ = run(scratch, INCIDENT, [item], commit=False, with_model=True, model_options={'provider_kind': 'fixture', 'preview_run': False})
+    assert result.model['preview_included'] == 0

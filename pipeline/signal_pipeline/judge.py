@@ -38,7 +38,7 @@ PLANS: dict[str, list[str]] = {
                   'extract literal claims from each item', 'check every quote against the item text'],
     'pdf_report': ['extract the text layer page by page', 'extract literal claims with their exact quotes',
                    'check every quote against the page text'],
-    'audio': ['transcribe speech (needs a speech-to-text provider)', 'extract literal claims from the transcript',
+    'audio': ['transcribe speech with Gemini (needs --llm)', 'extract literal claims from the transcript',
               'mark uncertain speech as unverified'],
     'unknown': ['keep the original bytes', 'ask a person what this is']
 }
@@ -136,7 +136,7 @@ def _rules(item: RawItem) -> JudgeDecision:
             return _decision('spreadsheet', 0.99, ['file is an Excel workbook (xl/ parts inside the zip)'])
         return _decision('unknown', 0.2, ['a zip archive that is not a spreadsheet'], ['unpack it and submit the files inside'])
     if head[:4] == b'RIFF' and data[8:12] == b'WAVE' or head[:3] == b'ID3' or head[:4] in (b'fLaC', b'OggS') or name.endswith(('.wav', '.mp3', '.flac', '.ogg', '.m4a')):
-        return _decision('audio', 0.97, ['audio container signature'], ['speech-to-text is not configured: the audio is preserved but not read. Transcribe it (Google Speech-to-Text or Gemini) and submit the transcript as text; it goes through the same checks, with uncertain speech marked unverified'])
+        return _decision('audio', 0.97, ['audio container signature'], ['speech-to-text needs --llm (Gemini): without it the recording is preserved but not read. The transcript goes through the same checks, with uncertain speech marked unverified'])
 
     text, notes = decode(data)
     stripped = text.lstrip()

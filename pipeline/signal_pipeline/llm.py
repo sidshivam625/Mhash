@@ -3,6 +3,7 @@
     1. JUDGE         the rules were not sure what an input is: ask for a classification of a short sample
     2. MAP COLUMNS   a table's headers did not say which column is the place / property / time: suggest, and we validate every index
     3. EXTRACT       prose to claims: the model proposes LITERAL quotes, the model package's checks decide what is accepted
+    4. TRANSCRIBE    speech to text (see stt.py): the transcript is then treated like any other untrusted text
 
 Nothing the model says is trusted: a judged kind only chooses a preprocessing path, column suggestions must name real columns
 and tracked properties, and extracted claims must survive the package's grounding checks (exact quote, entity, number, unit,
@@ -39,24 +40,36 @@ class _Retry(Exception):
 
 
 class GeminiClient:
-    def __init__(self, settings: Settings, cache_path: Path | None = None):
+    current_item = ''          # class-level defaults: a client built without __init__ (tests) still works
+    use_cache = True
+    def __init__(self, settings: Settings, cache_path: Path | None = None, use_cache: bool = True):
         from google import genai
         self.settings = settings
         self.client = genai.Client(vertexai=True, project=settings.gemini_project, location=settings.gemini_location)
         self.calls = 0
         self.cache_hits = 0
+        self.use_cache = use_cache                 # False: always ask the model (a fresh, fully-measured run); answers are still saved
+        self.log: list[dict[str, Any]] = []        # one entry per call or cache hit, for the run trace
+        self.current_item = ''                     # which input the next call is for
         path = cache_path or (PIPELINE / '.cache' / 'llm.sqlite')
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path)
         self._db.execute('CREATE TABLE IF NOT EXISTS responses(key TEXT PRIMARY KEY, body TEXT NOT NULL)')
 
     # ---- one structured call ------------------------------------------------------------------------------------
-    def generate_json(self, model: str, system: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def generate_json(self, model: str, system: str, prompt: str, schema: dict[str, Any] | None, *, purpose: str = '', audio: tuple[bytes, str] | None = None) -> dict[str, Any]:
+        """Structured answer as a dict. With schema=None the model answers in plain text and the result is {'text': ...} (used for speech, where Vertex rejects a JSON schema together with audio)."""
         from google.genai import types
-        key = hashlib.sha256(json.dumps([model, system, prompt, schema], sort_keys=True).encode()).hexdigest()
-        row = self._db.execute('SELECT body FROM responses WHERE key = ?', (key,)).fetchone()
+        # the audio's own hash is part of the key, so the same words in a different recording are never confused
+        fingerprint = hashlib.sha256(audio[0]).hexdigest() if audio else ''
+        key = hashlib.sha256(json.dumps([model, system, prompt, schema, fingerprint], sort_keys=True).encode()).hexdigest()
+        entry = {'purpose': purpose, 'item': self.current_item, 'model': model, 'cached': False, 'latency_ms': 0, 'input_tokens': None, 'output_tokens': None, 'thinking_tokens': None, 'attempts': 0,
+                 # what the model was asked and what it said, shortened: the live page shows the agent's work, not just its counts
+                 'prompt_preview': (('[audio recording] ' if audio else '') + prompt)[:900]}
+        row = self._db.execute('SELECT body FROM responses WHERE key = ?', (key,)).fetchone() if self.use_cache else None
         if row:
             self.cache_hits += 1
+            self.__dict__.setdefault('log', []).append({**entry, 'cached': True, 'response_preview': row[0][:1500]})
             return json.loads(row[0])
         if self.calls >= self.settings.llm_budget:
             raise BudgetExceeded(f'the run reached its limit of {self.settings.llm_budget} Gemini calls (PIPELINE_LLM_MAX_CALLS)')
@@ -65,7 +78,16 @@ class GeminiClient:
         for attempt in range(3):
             try:
                 self.calls += 1
-                response = self.client.models.generate_content(model=model, contents=prompt, config=self._config(types, system, schema, tokens))
+                entry['attempts'] += 1
+                started = time.monotonic()
+                contents = [types.Part.from_bytes(data=audio[0], mime_type=audio[1]), prompt] if audio else prompt
+                response = self.client.models.generate_content(model=model, contents=contents, config=self._config(types, system, schema, tokens))
+                entry['latency_ms'] += int((time.monotonic() - started) * 1000)
+                usage = getattr(response, 'usage_metadata', None)
+                if usage is not None:
+                    entry['input_tokens'] = (entry['input_tokens'] or 0) + (getattr(usage, 'prompt_token_count', 0) or 0)
+                    entry['output_tokens'] = (entry['output_tokens'] or 0) + (getattr(usage, 'candidates_token_count', 0) or 0)
+                    entry['thinking_tokens'] = (entry['thinking_tokens'] or 0) + (getattr(usage, 'thoughts_token_count', 0) or 0)
                 candidate = response.candidates[0] if response.candidates else None
                 if candidate is not None and candidate.finish_reason is not None and candidate.finish_reason.name == 'MAX_TOKENS':
                     # The model's hidden thinking can use up the output budget and cut the JSON off. One bigger try, never a guess at the rest.
@@ -73,9 +95,11 @@ class GeminiClient:
                         tokens *= 2
                         raise _Retry('response cut off at the output limit')
                     raise RuntimeError('Gemini response was cut off even at the largest output budget')
-                body = json.loads(response.text)
+                body = json.loads(response.text) if schema is not None else {'text': response.text or ''}
                 self._db.execute('INSERT OR REPLACE INTO responses VALUES (?, ?)', (key, json.dumps(body)))
                 self._db.commit()
+                entry['response_preview'] = json.dumps(body)[:1500]
+                self.__dict__.setdefault('log', []).append(entry)
                 return body
             except (ValueError, TypeError):
                 raise
@@ -89,6 +113,8 @@ class GeminiClient:
     def _config(self, types, system: str, schema: dict[str, Any], tokens: int):
         fields = types.ThinkingConfig.model_fields
         thinking = types.ThinkingConfig(thinking_level=self.settings.thinking_level) if 'thinking_level' in fields and self.settings.thinking_level else None
+        if schema is None:
+            return types.GenerateContentConfig(system_instruction=system, temperature=0.0, max_output_tokens=tokens, thinking_config=thinking)
         return types.GenerateContentConfig(system_instruction=system, response_mime_type='application/json', response_json_schema=schema,
                                            temperature=0.0, max_output_tokens=tokens, thinking_config=thinking)
 
@@ -105,7 +131,7 @@ class GeminiClient:
                   'status rows), numeric_stream (one measurement over time), structured_json (a list of observations), text_report '
                   '(prose from an official or field source), news_feed (an RSS/Atom feed), pdf_report, audio, unknown. ' + UNTRUSTED)
         prompt = f'File name: {item.name}\nThe rule-based judge thought: {rules.kind} ({rules.confidence}).\n--- BEGIN CONTENT ---\n{sample}\n--- END CONTENT ---'
-        out = self.generate_json(self.settings.gemini_fast, system, prompt, schema)
+        out = self.generate_json(self.settings.gemini_fast, system, prompt, schema, purpose='judge')
         kind = out['kind'] if out.get('kind') in KINDS else rules.kind
         # the LLM may change which path runs, but never claims more certainty than a file signature gives
         return make_decision(kind, min(float(out.get('confidence', 0.5)), 0.9), [f'LLM: {r}' for r in out.get('reasons', [])] + [f'rules had said {rules.kind}'],
@@ -122,7 +148,7 @@ class GeminiClient:
         system = ('You map the columns of a table to a disaster incident\'s tracked properties. Columns are numbered from 0. Use a column only if its '
                   'header and values clearly fit; otherwise leave it out. ' + UNTRUSTED)
         table = '\n'.join(' | '.join(str(c) for c in r) for r in [header, *rows[:6]])
-        out = self.generate_json(self.settings.gemini_fast, system, f'Tracked properties:\n{listing}\n--- BEGIN TABLE ---\n{table}\n--- END TABLE ---', schema)
+        out = self.generate_json(self.settings.gemini_fast, system, f'Tracked properties:\n{listing}\n--- BEGIN TABLE ---\n{table}\n--- END TABLE ---', schema, purpose='map_columns')
         width = len(header)
         ok = lambda i: isinstance(i, int) and 0 <= i < width
         result = {'entity': out.get('entity_column') if ok(out.get('entity_column')) else None,
@@ -167,5 +193,5 @@ class GeminiExtractor:
         prompt = (f'Registered places (use the exact text as written in the document): {"; ".join(places)}\n'
                   f'Registered properties (use these names exactly):\n{props}\nUnits you may report (verbatim from the text): {units}\n'
                   f'--- BEGIN DOCUMENT ---\n{request["document"]}\n--- END DOCUMENT ---')
-        out = self.client.generate_json(self.model, system, prompt, request['schema'])
+        out = self.client.generate_json(self.model, system, prompt, request['schema'], purpose='extract_claims')
         return {'output': out, 'model': self.model, 'provider': 'gemini_vertex'}

@@ -24,9 +24,16 @@ python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --l
 python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --model --model-pending
 ```
 
-Reports land in `pipeline/out/` (`.md` for people, `.json` for programs).
+Reports land in `pipeline/out/`: `.md` for people, `.json` for programs, `.trace.json` (every stage of the run, drawn by the website's **Model pipeline** page) and, with `--pdf`, a PDF.
 
-Useful flags: `--source "who sent it"`, `--entity` / `--variable` (when a file does not say), `--received-at` (replay old inputs), `--model-at` (judge as known at a time), `--model-provider fixture` (tests only, not the model), `--out`, `--env`.
+```bash
+# the full demo run: every input type incl. a spoken note, real Gemini (measured fresh) and real Chronos-2, shown on the website
+python -m signal_pipeline run --incident sim-flood-rich-s42 pipeline/samples --llm --fresh --model --model-pending --pdf --publish --label "My run"
+```
+
+`--publish` copies the trace (and PDF) into `frontend/public/pipeline-runs/` and lists it in `index.json`, so the page offers it. A dry run shows the model this run's own new readings without writing anything (`--no-preview` turns that off). Voice notes are transcribed by Gemini (`--llm`); regenerate the spoken sample with `pipeline/samples/make_voice_note.ps1`.
+
+Useful flags: `--fresh` (ignore the Gemini cache), `--label`, `--pdf`, `--publish [DIR]`, `--no-preview`, `--source "who sent it"`, `--entity` / `--variable` (when a file does not say), `--received-at` (replay old inputs), `--model-at` (judge as known at a time), `--model-provider fixture` (tests only, not the model), `--out`, `--env`.
 
 ## Model package
 
@@ -50,5 +57,7 @@ The integration tests build a throwaway Postgres database from the repository's 
 | `validate.py`, `vocabulary.py`, `synonyms.json` | registry checks; editable wordings |
 | `store.py` | append-only evidence in Postgres (dry-run by default) |
 | `model_stage.py`, `model_registry.json` | the model stage and which properties it judges |
+| `stt.py` | speech to text with Gemini's native audio (like the KSP platform's AudioExtractor) |
+| `trace.py`, `report_pdf.py` | the run trace the website draws, and the PDF report |
 | `report.py`, `cli.py`, `run.py` | the readable report and the command |
 | `samples/` | fictional sample inputs (regenerate with `make_samples.py`) |
