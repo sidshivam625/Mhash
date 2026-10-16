@@ -1,7 +1,7 @@
 import { workspaceApi } from '@/api/workspaceApi';
 import { useIncident } from '@/state/IncidentContext';
-import { useAsync } from './useAsync';
-import { usePolling } from './usePolling';
+import { useSession } from '@/state/SessionContext';
+import { useCachedResource } from './useCachedResource';
 
 const REFRESH_MS = 60_000;
 
@@ -11,8 +11,9 @@ const REFRESH_MS = 60_000;
  */
 export function useOverview(asOf: string | null = null) {
   const { incident } = useIncident();
+  const { role, user } = useSession();
   const key = incident?.incident_key ?? '';
-  const state = useAsync(signal => workspaceApi.overview(key, asOf, signal), [key, asOf]);
-  usePolling(state.reload, REFRESH_MS, asOf === null);
-  return state;
+  return useCachedResource(`overview:${role}:${user?.name ?? ''}:${key}:${asOf ?? 'current'}`,
+    signal => workspaceApi.overview(key, asOf, signal), asOf === null ? REFRESH_MS : null,
+    asOf === null ? 300_000 : 86_400_000);
 }

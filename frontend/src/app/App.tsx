@@ -5,6 +5,7 @@ import { SignInNotice } from '@/components/layout/SignInNotice';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CardPage } from '@/features/card/CardPage';
 import { IncidentProvider } from '@/state/IncidentContext';
+import { AssistantConversationProvider } from '@/state/AssistantConversationContext';
 import { LanguageProvider } from '@/state/LanguageContext';
 import { ReportProvider } from '@/state/ReportContext';
 import { SessionProvider, useSession } from '@/state/SessionContext';
@@ -52,9 +53,11 @@ export function App() {
             <ToastProvider>
               <SignInNotice />
               <IncidentProvider>
-                <ReportProvider>
-                  <AppRoutes />
-                </ReportProvider>
+                <AssistantConversationProvider>
+                  <ReportProvider>
+                    <AppRoutes />
+                  </ReportProvider>
+                </AssistantConversationProvider>
               </IncidentProvider>
             </ToastProvider>
           </LanguageProvider>

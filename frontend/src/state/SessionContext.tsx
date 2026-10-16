@@ -7,6 +7,8 @@ import type { AuthMode, Bootstrap, Role, SessionUser } from '@/api/types/workspa
 import { useAsync } from '@/hooks/useAsync';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { LoadingBlock } from '@/components/ui/LoadingBlock';
+import { clearAssistantTurns } from '@/lib/assistantStorage';
+import { clearViews } from '@/lib/viewCache';
 
 export type ViewerRole = Role | 'public';
 
@@ -27,9 +29,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const boot = useAsync(signal => workspaceApi.bootstrap(signal), []);
   const { reload } = boot;
 
-  const logout = useCallback(async () => { await workspaceApi.logout(); reload(); }, [reload]);
+  const logout = useCallback(async () => { await workspaceApi.logout(); clearAssistantTurns(); clearViews(); reload(); }, [reload]);
   const switchRole = useCallback(async (role: ViewerRole) => {
     if (role === 'public') await workspaceApi.logout(); else await workspaceApi.demoLogin(role);
+    clearAssistantTurns(); clearViews();
     reload();
   }, [reload]);
 

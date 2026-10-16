@@ -10,7 +10,14 @@ export const modeOf = incident => ({live:'live',synthetic:'synthetic_scenario',a
 export const canSee = (user, key) => !!user?.incidents.some(k => k === '*' || k === key);
 const accepted = c => ['accepted','not_required'].includes(c.review_state);
 export class Workspace {
-  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC', ai = null } = {}) { this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; this.ai = ai; }
+  constructor(db, { dataDir = '.data', defaultTimeZone = 'UTC', ai = null } = {}) {
+    this.db = db; this.dataDir = path.resolve(dataDir); this.defaultTimeZone = defaultTimeZone; this.ai = ai;
+    this.overviewCache = new Map(); this.overviewPending = new Map(); this.overviewEpoch = new Map();
+  }
+  invalidateOverview(key) {
+    this.overviewEpoch.set(key, (this.overviewEpoch.get(key) ?? 0) + 1);
+    for (const entry of this.overviewCache.keys()) if (entry.startsWith(`${key}|`)) this.overviewCache.delete(entry);
+  }
   // Presentation settings for an incident. A missing row means "use the deployment defaults".
   async settings(c, incident) {
     const row = await one(c,'SELECT time_zone, default_language, silence_factor FROM workspace.incident_settings WHERE incident_id=$1',[incident.incident_id]);
@@ -66,7 +73,25 @@ export class Workspace {
     if(supplied) this.permitted(user,key,['analyst']);
     return this.db.transaction('read',async c => {
       const incident = await this.incident(c,key,user), cutoff = await this.cutoff(c,supplied);
-      return this.snapshot(c,incident,cutoff,user);
+      if(supplied) return this.snapshot(c,incident,cutoff,user);
+      // The same five-second knowledge window is requested by several staff screens at once. Keep the
+      // cutoff with the snapshot, and recheck incident access before every cache hit.
+      const epoch=this.overviewEpoch.get(key)??0;
+      const cacheKey=`${key}|${user?.role??'public'}|${canSee(user,key)}|${Math.floor(Date.parse(cutoff)/5000)}|${epoch}`;
+      const cached=this.overviewCache.get(cacheKey);
+      if(cached) return cached;
+      const pending=this.overviewPending.get(cacheKey);
+      if(pending) return pending;
+      const work=this.snapshot(c,incident,cutoff,user);
+      this.overviewPending.set(cacheKey,work);
+      try {
+        const value=await work;
+        if(this.overviewEpoch.get(key)===epoch || (epoch===0 && !this.overviewEpoch.has(key))) {
+          if(this.overviewCache.size>=32) this.overviewCache.delete(this.overviewCache.keys().next().value);
+          this.overviewCache.set(cacheKey,value);
+        }
+        return value;
+      } finally { this.overviewPending.delete(cacheKey); }
     });
   }
   async evidenceSearch(key,{query='',similarTo=null,asOf=null,includeMeaning=false}={},user) {
@@ -229,7 +254,7 @@ export class Workspace {
   async submit(key,input,user) {
     const item=observation(input),channel=user?.role==='responder'?'responder':'public';
     if(user) this.permitted(user,key,['analyst','responder']);
-    return this.db.transaction('ingest',async c=>{
+    const result=await this.db.transaction('ingest',async c=>{
       const incident=await this.incident(c,key,user);
       if(incident.data_mode==='archive') fail('Archived incidents are read-only.',409);
       const dataset=await this.channel(c,incident,channel),now=await this.cutoff(c);
@@ -241,6 +266,8 @@ export class Workspace {
         VALUES($1,$2,ops.server_now(),ops.server_now(),'success',$3,$4,'structured-v1')`,[dataset.dataset_id,rawId,result.duplicate?0:1,item.observed_at]);
       return {...result,review_state:'pending',observed_at:item.observed_at};
     });
+    this.invalidateOverview(key);
+    return result;
   }
   async preview(key,input,user) {
     this.permitted(user,key,['analyst']);
@@ -274,7 +301,7 @@ export class Workspace {
   async commit(key,jobId,user) {
     this.permitted(user,key,['analyst']);
     if(!/^[0-9a-f-]{36}$/i.test(jobId)) fail('Invalid import identifier.');
-    return this.db.transaction('ingest',async c=>{
+    const result=await this.db.transaction('ingest',async c=>{
       const incident=await this.incident(c,key,user),actor=await this.actor(c,user.actor_key);
       const job=await one(c,`SELECT j.*,o.sha256 FROM workspace.import_jobs j JOIN raw.objects o ON o.object_id=j.raw_object_id
         WHERE j.job_id=$1 AND j.incident_id=$2 AND j.actor_id=$3 FOR UPDATE OF j`,[jobId,incident.incident_id,actor]);
@@ -305,6 +332,8 @@ export class Workspace {
         VALUES($1,$2,ops.server_now(),ops.server_now(),'success',$3,$4,'csv-v1')`,[dataset.dataset_id,job.raw_object_id,result.imported,latestObservation]);
       return result;
     });
+    this.invalidateOverview(key);
+    return result;
   }
   async review(key,input,user) {
     this.permitted(user,key,['analyst']);
@@ -312,7 +341,7 @@ export class Workspace {
     if(!/^\d+$/.test(String(input.claim_id))) fail('Invalid claim identifier.');
     if(!['accept','reject','needs_info'].includes(input.decision)) fail('Unsupported review decision.');
     const rationale=str(input.rationale,'Review rationale',2000);
-    return this.db.transaction('review',async c=>{
+    const result=await this.db.transaction('review',async c=>{
       const incident=await this.incident(c,key,user),actor=await this.actor(c,user.actor_key);
       const claim=await one(c,`SELECT c.claim_id,r.submitted_by FROM analysis.claims c JOIN core.records r USING(record_id)
         JOIN core.entity_incidents ei ON ei.entity_id=c.entity_id WHERE c.claim_id=$1 AND ei.incident_id=$2`,[input.claim_id,incident.incident_id]);
@@ -323,6 +352,8 @@ export class Workspace {
       await c.query(`INSERT INTO ops.audit_events(actor_id,action,object_ref,outcome) VALUES($1,'claim.review',$2,'allowed')`,[actor,`claim:${input.claim_id}`]);
       return result;
     });
+    this.invalidateOverview(key);
+    return result;
   }
   async sources(key,user) {
     this.permitted(user,key,['analyst']);

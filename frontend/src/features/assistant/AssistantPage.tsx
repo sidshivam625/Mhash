@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { assistantApi, type AssistantWidget } from '@/api/assistantApi';
 import type { VoiceEvent } from '@/api/types/public';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -8,13 +7,13 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
 import { useOverview } from '@/hooks/useOverview';
 import { startVoiceSession, type VoiceSession } from '@/lib/voiceSession';
+import { useAssistantConversation } from '@/state/AssistantConversationContext';
 import { useRequiredIncident } from '@/state/IncidentContext';
 import { useLanguage } from '@/state/LanguageContext';
 import { useSession } from '@/state/SessionContext';
 import { WidgetRenderer } from './WidgetRenderer';
 import './assistant.css';
 
-type Turn = { id: string; role: 'user' | 'assistant'; content: string; widgets: AssistantWidget[]; facts: string[]; calls: string[]; mode: 'text' | 'voice' };
 const suggestions = {
   analyst: ['Show the evidence network', 'What needs checking?', 'Which reports disagree?', 'Where are source gaps?', 'Show the model context for this place.'],
   responder: ['Show the evidence network', 'What are my field checks?', 'What do we know about this place?', 'Why does this place need checking?']
@@ -25,44 +24,15 @@ export function AssistantPage() {
   const { bootstrap, role } = useSession();
   const { language } = useLanguage();
   const overview = useOverview();
-  const [entityKey, setEntityKey] = useState('');
+  const { entityKey, setEntityKey, turns, busy, error, setError, ask, appendVoice, resetVoiceTurn, clear } = useAssistantConversation();
   const [question, setQuestion] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'connecting' | 'live' | 'speaking'>('idle');
   const voice = useRef<VoiceSession | null>(null);
   const voiceAttempt = useRef(0);
-  const voiceTurn = useRef<{ user: string | null; assistant: string | null }>({ user: null, assistant: null });
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => { voiceAttempt.current++; voice.current?.stop(); voice.current = null; }, [incident_key]);
-  useEffect(() => { setTurns([]); setEntityKey(''); setError(''); }, [incident_key]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [turns.length]);
-
-  async function ask(text: string, selected = entityKey) {
-    const q = text.trim();
-    if (!q || busy) return;
-    setBusy(true); setError(''); setQuestion('');
-    const recent = turns.slice(-4).map(turn => turn.content).filter(Boolean);
-    setTurns(current => [...current, { id: crypto.randomUUID(), role: 'user', content: q, widgets: [], facts: [], calls: [], mode: 'text' }]);
-    try {
-      const reply = await assistantApi.ask(incident_key, q, { entity_key: selected || undefined, recent });
-      setTurns(current => [...current, { id: crypto.randomUUID(), role: 'assistant', content: reply.answer, widgets: reply.widgets, facts: reply.facts, calls: reply.calls, mode: 'text' }]);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The assistant could not answer.'); }
-    finally { setBusy(false); }
-  }
-
-  function appendVoice(role: 'user' | 'assistant', text: string, widgets: AssistantWidget[] = [], facts: string[] = [], calls: string[] = []) {
-    voiceTurn.current[role] ??= crypto.randomUUID();
-    const id = voiceTurn.current[role]!;
-    setTurns(current => {
-      const index = current.findIndex(turn => turn.id === id);
-      if (index < 0) return [...current, { id, role, content: text, widgets, facts, calls, mode: 'voice' }];
-      return current.map(turn => turn.id === id ? { ...turn, content: turn.content + text,
-        widgets: [...turn.widgets, ...widgets], facts: [...new Set([...turn.facts, ...facts])], calls: [...new Set([...turn.calls, ...calls])] } : turn);
-    });
-  }
 
   function onVoiceEvent(event: VoiceEvent) {
     if (event.type === 'ready') { setVoiceStatus('live'); return; }
@@ -71,7 +41,7 @@ export function AssistantPage() {
     if (event.type === 'error' || event.type === 'flag') { setError(event.message); return; }
     if (event.type === 'transcript') { appendVoice(event.role, event.text); return; }
     if (event.type === 'tool') { appendVoice('assistant', '', event.widgets ?? [], event.lines, [event.name]); return; }
-    if (event.type === 'turn') voiceTurn.current = { user: null, assistant: null };
+    if (event.type === 'turn') resetVoiceTurn();
   }
 
   async function toggleVoice() {
@@ -86,14 +56,14 @@ export function AssistantPage() {
     } catch (cause) { if (attempt === voiceAttempt.current) { setError(cause instanceof Error ? cause.message : 'Microphone could not start.'); setVoiceStatus('idle'); } }
   }
 
-  function submit(event: FormEvent) { event.preventDefault(); void ask(question); }
+  function submit(event: FormEvent) { event.preventDefault(); if (!question.trim()) return; void ask(question); setQuestion(''); }
   if (role !== 'analyst' && role !== 'responder') return <Notice tone="warn">Sign in as an analyst or responder to use this workspace.</Notice>;
   return <div className="stack stack--lg assistant-page">
     <PageHeader eyebrow="EVIDENCE ASSISTANT" title={role === 'analyst' ? 'Investigate with the assistant' : 'Understand your field checks'}
       subtitle="Ask by text or speak naturally. Evidence, network, model and task widgets appear with the answer."
       actions={<Link to="/graph">Open evidence network →</Link>} />
     <Panel className="assistant-conversation" title="Conversation" subtitle={`Incident: ${overview.data?.incident.name ?? incident_key}`} actions={<>
-      <Button small variant="quiet" onClick={() => { setTurns([]); voiceTurn.current = { user: null, assistant: null }; }} disabled={!turns.length}>Clear chat</Button>
+      <Button small variant="quiet" onClick={clear} disabled={!turns.length}>Clear chat</Button>
       {bootstrap.features?.voice &&
       <Button variant={voiceStatus === 'idle' ? 'secondary' : 'danger'} onClick={() => void toggleVoice()}>
         {voiceStatus === 'idle' ? 'Start live voice' : voiceStatus === 'connecting' ? 'Connecting…' : 'Stop live voice'}

@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import { useIncident } from '@/state/IncidentContext';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useLanguage } from '@/state/LanguageContext';
+import { AssistantDock } from '@/features/assistant/AssistantDock';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 
@@ -23,6 +24,7 @@ export function AppShell() {
           <footer className="shell__footer">{t('Freshness describes how old evidence is. It does not establish safety.')}</footer>
         </main>
       </div>
+      <AssistantDock />
     </div>
   );
 }

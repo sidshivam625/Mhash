@@ -1,6 +1,7 @@
 // Evidence workspace endpoints (sign-in, overview, reports, imports, reviews). Which of these a person may call is
 // decided by the server from their session; the UI only hides what would be refused.
 import { http } from './http';
+import { clearViews } from '@/lib/viewCache';
 import type { Decay, Heatmap, SourceTimeline } from './types/insight';
 import type {
   Bootstrap, FieldCheck, ImportMapping, ImportPreview, ImportResult, ObservationInput, ObservationReceipt,
@@ -8,6 +9,7 @@ import type {
 } from './types/workspace';
 
 const incident = (key: string) => `/api/incidents/${encodeURIComponent(key)}`;
+async function changed<T>(request: Promise<T>): Promise<T> { const result = await request; clearViews(); return result; }
 
 export const workspaceApi = {
   bootstrap: (signal?: AbortSignal) => http.get<Bootstrap>('/api/bootstrap', undefined, signal),
@@ -25,14 +27,14 @@ export const workspaceApi = {
     http.get<ComparisonResponse>(`${incident(key)}/evidence/compare`, { left, right, as_of: asOf }, signal),
 
   submitObservation: (key: string, input: ObservationInput) =>
-    http.post<ObservationReceipt>(`${incident(key)}/observations`, input),
+    changed(http.post<ObservationReceipt>(`${incident(key)}/observations`, input)),
 
   previewImport: (key: string, csv: string, mapping: ImportMapping) =>
     http.post<ImportPreview>(`${incident(key)}/imports/preview`, { csv, mapping }),
-  commitImport: (key: string, jobId: string) => http.post<ImportResult>(`${incident(key)}/imports/${jobId}/commit`),
+  commitImport: (key: string, jobId: string) => changed(http.post<ImportResult>(`${incident(key)}/imports/${jobId}/commit`)),
 
   review: (key: string, claimId: number, decision: ReviewDecision, rationale: string) =>
-    http.post<{ review_id: number; created_at: string }>(`${incident(key)}/reviews`, { claim_id: claimId, decision, rationale }),
+    changed(http.post<{ review_id: number; created_at: string }>(`${incident(key)}/reviews`, { claim_id: claimId, decision, rationale })),
 
   // Analyst views of evidence age (see docs/insight.md)
   heatmap: (key: string, asOf?: string | null, signal?: AbortSignal) =>
@@ -47,5 +49,5 @@ export const workspaceApi = {
   tasks: (key: string, signal?: AbortSignal) => http.get<TaskList>(`${incident(key)}/tasks`, undefined, signal),
   /** Records that reviewed evidence answers a task. The engine closes the task on its next run. */
   resolveTask: (key: string, input: { task_id: number; claim_ids: number[]; rationale: string }) =>
-    http.post<{ review_id: number; pending_engine: boolean }>(`${incident(key)}/tasks/resolve`, input)
+    changed(http.post<{ review_id: number; pending_engine: boolean }>(`${incident(key)}/tasks/resolve`, input))
 };
