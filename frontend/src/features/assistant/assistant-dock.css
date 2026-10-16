@@ -4,6 +4,7 @@
 .assistant-dock__header { display: flex; justify-content: space-between; align-items: start; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
 .assistant-dock__header div { display: grid; gap: 2px; min-width: 0; }
 .assistant-dock__header small { color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-dock__voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .assistant-dock__history { min-height: 120px; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding: 12px 14px; }
 .assistant-dock__turn { border: 1px solid var(--color-border); background: var(--color-bg-surface); border-radius: var(--radius-md); padding: 8px 10px; overflow-wrap: anywhere; }
 .assistant-dock__turn--user { margin-left: 25px; background: var(--color-bg-surface-muted); }

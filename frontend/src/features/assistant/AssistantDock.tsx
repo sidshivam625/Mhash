@@ -11,7 +11,7 @@ export function AssistantDock() {
   const { pathname } = useLocation();
   const { role } = useSession();
   const { incident } = useIncident();
-  const { turns, busy, error, entityKey, ask } = useAssistantConversation();
+  const { turns, busy, error, entityKey, ask, voiceStatus, voiceAvailable, toggleVoice } = useAssistantConversation();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -32,6 +32,9 @@ export function AssistantDock() {
     {open && <section className="assistant-dock__panel" id="assistant-dock-panel" aria-label="Assistant conversation">
       <header className="assistant-dock__header"><div><strong>Evidence assistant</strong><small>{incident.name}{entityKey ? ` · ${entityKey}` : ''}</small></div>
         <Button small variant="quiet" aria-label="Close assistant" onClick={() => setOpen(false)}>Close</Button></header>
+      {voiceAvailable && <div className="assistant-dock__voice"><span role="status">{voiceStatus === 'speaking' ? 'Speaking · microphone open' : voiceStatus === 'live' ? 'Listening · microphone open' : voiceStatus === 'connecting' ? 'Connecting voice…' : 'Live voice is ready'}</span>
+        <Button small variant={voiceStatus === 'idle' ? 'secondary' : 'danger'} onClick={() => void toggleVoice()}>
+          {voiceStatus === 'idle' ? 'Start voice' : 'Stop voice'}</Button></div>}
       <div className="assistant-dock__history" aria-live="polite">
         {turns.length ? turns.slice(-8).map(turn => <div key={turn.id} className={`assistant-dock__turn assistant-dock__turn--${turn.role}`}>
           <span>{turn.role === 'user' ? 'You' : 'Assistant'}</span><p>{turn.content || (turn.widgets.length ? 'Visual evidence ready' : '…')}</p>
@@ -46,6 +49,6 @@ export function AssistantDock() {
       <Link className="assistant-dock__full" to="/assistant" onClick={() => setOpen(false)}>Open full chat, voice and widgets →</Link>
     </section>}
     <Button className="assistant-dock__launcher" variant="primary" aria-expanded={open} aria-controls={open ? 'assistant-dock-panel' : undefined}
-      onClick={() => setOpen(current => !current)}>{open ? 'Hide assistant' : `Ask assistant${turns.length ? ` · ${turns.length}` : ''}`}</Button>
+      onClick={() => setOpen(current => !current)}>{open ? 'Hide assistant' : voiceStatus === 'idle' ? `Ask assistant${turns.length ? ` · ${turns.length}` : ''}` : `Voice ${voiceStatus} · open assistant`}</Button>
   </aside>;
 }

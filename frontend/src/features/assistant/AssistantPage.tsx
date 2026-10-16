@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { VoiceEvent } from '@/api/types/public';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Panel } from '@/components/ui/Panel';
 import { useOverview } from '@/hooks/useOverview';
-import { startVoiceSession, type VoiceSession } from '@/lib/voiceSession';
 import { useAssistantConversation } from '@/state/AssistantConversationContext';
 import { useRequiredIncident } from '@/state/IncidentContext';
-import { useLanguage } from '@/state/LanguageContext';
 import { useSession } from '@/state/SessionContext';
 import { WidgetRenderer } from './WidgetRenderer';
 import './assistant.css';
@@ -21,40 +18,13 @@ const suggestions = {
 
 export function AssistantPage() {
   const { incident_key } = useRequiredIncident();
-  const { bootstrap, role } = useSession();
-  const { language } = useLanguage();
+  const { role } = useSession();
   const overview = useOverview();
-  const { entityKey, setEntityKey, turns, busy, error, setError, ask, appendVoice, resetVoiceTurn, clear } = useAssistantConversation();
+  const { entityKey, setEntityKey, turns, busy, error, ask, clear, voiceStatus, voiceAvailable, toggleVoice } = useAssistantConversation();
   const [question, setQuestion] = useState('');
-  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'connecting' | 'live' | 'speaking'>('idle');
-  const voice = useRef<VoiceSession | null>(null);
-  const voiceAttempt = useRef(0);
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => () => { voiceAttempt.current++; voice.current?.stop(); voice.current = null; }, [incident_key]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [turns.length]);
-
-  function onVoiceEvent(event: VoiceEvent) {
-    if (event.type === 'ready') { setVoiceStatus('live'); return; }
-    if (event.type === 'closed') { setVoiceStatus('idle'); voice.current = null; return; }
-    if (event.type === 'playback') { setVoiceStatus(event.active ? 'speaking' : 'live'); return; }
-    if (event.type === 'error' || event.type === 'flag') { setError(event.message); return; }
-    if (event.type === 'transcript') { appendVoice(event.role, event.text); return; }
-    if (event.type === 'tool') { appendVoice('assistant', '', event.widgets ?? [], event.lines, [event.name]); return; }
-    if (event.type === 'turn') resetVoiceTurn();
-  }
-
-  async function toggleVoice() {
-    if (voiceStatus !== 'idle') { voiceAttempt.current++; voice.current?.stop(); voice.current = null; setVoiceStatus('idle'); return; }
-    setVoiceStatus('connecting'); setError('');
-    const attempt = ++voiceAttempt.current;
-    try {
-      const session = await startVoiceSession({ incident: incident_key, lang: language, staff: true, entityKey,
-        onEvent: event => { if (attempt === voiceAttempt.current) onVoiceEvent(event); } });
-      if (attempt !== voiceAttempt.current) session.stop();
-      else voice.current = session;
-    } catch (cause) { if (attempt === voiceAttempt.current) { setError(cause instanceof Error ? cause.message : 'Microphone could not start.'); setVoiceStatus('idle'); } }
-  }
 
   function submit(event: FormEvent) { event.preventDefault(); if (!question.trim()) return; void ask(question); setQuestion(''); }
   if (role !== 'analyst' && role !== 'responder') return <Notice tone="warn">Sign in as an analyst or responder to use this workspace.</Notice>;
@@ -64,7 +34,7 @@ export function AssistantPage() {
       actions={<Link to="/graph">Open evidence network →</Link>} />
     <Panel className="assistant-conversation" title="Conversation" subtitle={`Incident: ${overview.data?.incident.name ?? incident_key}`} actions={<>
       <Button small variant="quiet" onClick={clear} disabled={!turns.length}>Clear chat</Button>
-      {bootstrap.features?.voice &&
+      {voiceAvailable &&
       <Button variant={voiceStatus === 'idle' ? 'secondary' : 'danger'} onClick={() => void toggleVoice()}>
         {voiceStatus === 'idle' ? 'Start live voice' : voiceStatus === 'connecting' ? 'Connecting…' : 'Stop live voice'}
       </Button>}</>}>

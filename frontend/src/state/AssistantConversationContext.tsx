@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { assistantApi, type AssistantWidget } from '@/api/assistantApi';
+import type { VoiceEvent } from '@/api/types/public';
 import { clearAssistantTurns, readAssistantTurns, writeAssistantTurns, type AssistantTurn } from '@/lib/assistantStorage';
+import { startVoiceSession, type VoiceSession } from '@/lib/voiceSession';
 import { useIncident } from './IncidentContext';
+import { useLanguage } from './LanguageContext';
 import { useSession } from './SessionContext';
 
 interface Conversation {
@@ -9,6 +12,9 @@ interface Conversation {
   busy: boolean;
   error: string;
   entityKey: string;
+  voiceStatus: 'idle' | 'connecting' | 'live' | 'speaking';
+  voiceAvailable: boolean;
+  toggleVoice: () => Promise<void>;
   setEntityKey: (key: string) => void;
   setError: (message: string) => void;
   ask: (text: string, selected?: string) => Promise<void>;
@@ -21,14 +27,21 @@ const AssistantConversationContext = createContext<Conversation | null>(null);
 const keepRecent = (turns: AssistantTurn[]) => turns.slice(-40);
 
 function ScopedConversation({ scope, incidentKey, children }: { scope: string; incidentKey: string; children: ReactNode }) {
+  const { bootstrap } = useSession();
+  const { language } = useLanguage();
   const [turns, setTurns] = useState<AssistantTurn[]>(() => readAssistantTurns(scope));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [entityKey, setEntityKey] = useState('');
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'connecting' | 'live' | 'speaking'>('idle');
   const busyRef = useRef(false);
+  const voice = useRef<VoiceSession | null>(null);
+  const voiceAttempt = useRef(0);
   const voiceTurn = useRef<{ user: string | null; assistant: string | null }>({ user: null, assistant: null });
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { alive.current = true; return () => {
+    alive.current = false; voiceAttempt.current++; voice.current?.stop(); voice.current = null;
+  }; }, []);
   useEffect(() => { writeAssistantTurns(scope, turns); }, [scope, turns]);
 
   async function ask(text: string, selected = entityKey): Promise<void> {
@@ -61,8 +74,35 @@ function ScopedConversation({ scope, incidentKey, children }: { scope: string; i
     });
   }
 
+  function onVoiceEvent(event: VoiceEvent) {
+    if (event.type === 'ready') { setVoiceStatus('live'); return; }
+    if (event.type === 'closed') { setVoiceStatus('idle'); voice.current = null; return; }
+    if (event.type === 'playback') { setVoiceStatus(event.active ? 'speaking' : 'live'); return; }
+    if (event.type === 'error' || event.type === 'flag') { setError(event.message); return; }
+    if (event.type === 'transcript') { appendVoice(event.role, event.text); return; }
+    if (event.type === 'tool') { appendVoice('assistant', '', event.widgets ?? [], event.lines, [event.name]); return; }
+    if (event.type === 'turn') voiceTurn.current = { user: null, assistant: null };
+  }
+
+  async function toggleVoice() {
+    if (voiceStatus !== 'idle') {
+      voiceAttempt.current++; voice.current?.stop(); voice.current = null; setVoiceStatus('idle'); return;
+    }
+    setVoiceStatus('connecting'); setError('');
+    const attempt = ++voiceAttempt.current;
+    try {
+      const session = await startVoiceSession({ incident: incidentKey, lang: language, staff: true, entityKey,
+        onEvent: event => { if (attempt === voiceAttempt.current) onVoiceEvent(event); } });
+      if (attempt !== voiceAttempt.current) session.stop();
+      else voice.current = session;
+    } catch (cause) {
+      if (attempt === voiceAttempt.current) { setError(cause instanceof Error ? cause.message : 'Microphone could not start.'); setVoiceStatus('idle'); }
+    }
+  }
+
   function clear() { setTurns([]); setError(''); voiceTurn.current = { user: null, assistant: null }; clearAssistantTurns(scope); }
-  const value: Conversation = { turns, busy, error, entityKey, setEntityKey, setError, ask, appendVoice,
+  const value: Conversation = { turns, busy, error, entityKey, voiceStatus, voiceAvailable: !!bootstrap.features?.voice,
+    toggleVoice, setEntityKey, setError, ask, appendVoice,
     resetVoiceTurn: () => { voiceTurn.current = { user: null, assistant: null }; }, clear };
   return <AssistantConversationContext.Provider value={value}>{children}</AssistantConversationContext.Provider>;
 }
