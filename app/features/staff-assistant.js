@@ -3,6 +3,7 @@
 import { fail } from '../validation.js';
 import { modeOf } from '../service.js';
 import { validateGrounded } from '../ai/guard.js';
+import { buildEvidenceGraph } from './evidence-graph.js';
 
 const string = description => ({ type: 'string', description });
 const number = description => ({ type: 'number', description });
@@ -12,6 +13,7 @@ export const STAFF_TOOLS = [
   { name: 'compare_reports', description: 'Compare two claims for conflict, change over time, scope and provenance.', parameters: { type: 'object', properties: { left: number('First claim ID'), right: number('Second claim ID') }, required: ['left', 'right'] } },
   { name: 'get_disagreements', description: 'Show places with conflicting reports or a possible state change, with report IDs.', parameters: { type: 'object', properties: {} } },
   { name: 'trace_connections', description: 'Show a focused evidence and dependency graph around a place.', parameters: { type: 'object', properties: { entity_key: string('Exact tracked place key') }, required: ['entity_key'] } },
+  { name: 'evidence_graph', description: 'Draw the incident evidence network: reports, sources, places, provenance, disagreements and place relationships.', parameters: { type: 'object', properties: { entity_key: string('Optional tracked place key; omit for the whole incident') } } },
   { name: 'get_field_checks', description: 'Show open verification checks, reasons, and the observation each needs.', parameters: { type: 'object', properties: { entity_key: string('Optional tracked place key') } } },
   { name: 'get_model_context', description: 'Show the stored Chronos and freshness-model candidate for a place and property.', parameters: { type: 'object', properties: { entity_key: string('Exact tracked place key'), variable_key: string('Exact property key') }, required: ['entity_key', 'variable_key'] } },
   { name: 'get_source_gaps', description: 'Show reporting feeds that are quiet or failing.', parameters: { type: 'object', properties: {} } }
@@ -24,6 +26,29 @@ const val = row => row?.value_text ?? row?.value_num ?? 'unknown';
 const when = row => row?.observed_end ? new Date(row.observed_end).toISOString() : 'time unknown';
 
 export function createStaffAssistant({ workspace, ai = null }) {
+  async function evidenceGraph(key, entityKey, user, asOf = null) {
+    workspace.permitted(user, key, ['analyst', 'responder']);
+    const data = await workspace.overview(key, asOf, user);
+    if (entityKey && !data.entities.some(entity => entity.entity_key === entityKey)) fail('Choose a place in this incident.');
+    const links = await workspace.db.transaction('read', async c => {
+      const incident = await workspace.incident(c, key, user);
+      return (await c.query(`SELECT r.relation_id,r.relation_type,r.method,r.quality_status,
+          fe.entity_key AS from_key,fe.name AS from_name,te.entity_key AS to_key,te.name AS to_name
+        FROM analysis.relations r
+        JOIN analysis.nodes fn ON fn.node_id=r.from_node_id JOIN core.entities fe ON fe.entity_id=fn.entity_id
+        JOIN analysis.nodes tn ON tn.node_id=r.to_node_id JOIN core.entities te ON te.entity_id=tn.entity_id
+        JOIN core.entity_incidents fi ON fi.entity_id=fe.entity_id AND fi.incident_id=$1
+        JOIN core.entity_incidents ti ON ti.entity_id=te.entity_id AND ti.incident_id=$1
+        WHERE ($2='' OR fe.entity_key=$2 OR te.entity_key=$2) AND r.relation_type<>'ABOUT'
+          AND r.quality_status<>'rejected' AND r.known_from<=$3 AND (r.known_to IS NULL OR r.known_to>$3)
+        ORDER BY r.relation_type,r.relation_id LIMIT 40`, [incident.incident_id, entityKey, data.cutoff])).rows;
+    });
+    const priorityClaimIds = data.cards.flatMap(card => card.comparison?.claim_ids ?? []);
+    const priorityPairs = data.cards.filter(card => card.comparison).map(card => card.comparison.claim_ids);
+    const graphData = buildEvidenceGraph({ evidence: data.evidence, links, entities: data.entities, cutoff: data.cutoff, entityKey, priorityClaimIds, priorityPairs });
+    return { ...graphData, cutoff: data.cutoff, time_zone: data.time_zone, truncated: data.truncated || graphData.truncated };
+  }
+
   async function graph(key, entityKey, user, asOf = null) {
     return workspace.db.transaction('read', async c => {
       const incident = await workspace.incident(c, key, user), cutoff = await workspace.cutoff(c, asOf);
@@ -97,9 +122,14 @@ export function createStaffAssistant({ workspace, ai = null }) {
         widgets: [widget('disagreements', { cutoff: data.cutoff, cards }, cards.flatMap(card => card.comparison.claim_ids))] };
     }
     if (name === 'trace_connections') {
-      const data = await graph(key, String(args?.entity_key ?? '').slice(0, 127), user, asOf);
-      return { lines: [data.nodes.length ? `${data.entity_key} has ${data.edges.length} visible evidence or dependency relationships at this cutoff.` : `No visible graph relationships are recorded for ${data.entity_key} at this cutoff.`],
-        widgets: [widget('focused_graph', data, data.nodes.map(node => node.claim_id).filter(Boolean))] };
+      const data = await evidenceGraph(key, String(args?.entity_key ?? '').slice(0, 127), user, asOf);
+      return { lines: [`${data.entity_key} has ${data.summary.reports} visible reports and ${data.summary.place_links} place relationships in this bounded view at the knowledge cutoff.`],
+        widgets: [widget('evidence_graph', data, data.nodes.filter(node => node.kind === 'report').map(node => node.claim_id))] };
+    }
+    if (name === 'evidence_graph') {
+      const data = await evidenceGraph(key, String(args?.entity_key ?? '').slice(0, 127), user, asOf);
+      return { lines: [`The network has ${data.summary.reports} visible reports, ${data.summary.places} places and ${data.summary.sources} sources at this knowledge cutoff. ${data.summary.disagrees} overlapping report pairs disagree; ${data.summary.possible_changes} differing pairs may describe change over time. Shared declared origins do not count as independent confirmation.`],
+        widgets: [widget('evidence_graph', data, data.nodes.filter(node => node.kind === 'report').map(node => node.claim_id))] };
     }
     if (name === 'get_field_checks') {
       const entityKey = String(args?.entity_key ?? '').slice(0, 127);
@@ -124,7 +154,7 @@ export function createStaffAssistant({ workspace, ai = null }) {
     fail('Unknown assistant function.');
   }
 
-  return { execute, graph, ask: options => ask(options, { workspace, ai, execute }) };
+  return { execute, graph, evidenceGraph, ask: options => ask(options, { workspace, ai, execute }) };
 }
 
 async function ask({ key, user, question, context = {}, asOf = null, ip = 'staff-assistant' }, { workspace, ai, execute }) {
@@ -161,6 +191,7 @@ async function ask({ key, user, question, context = {}, asOf = null, ip = 'staff
   let name = null, args = {};
   const pair = q.match(/\b(?:reports?|claims?)?\s*(\d{1,12})\s+(?:and|vs\.?|versus|with)\s+(\d{1,12})\b/i);
   if (pair && /compar|disagree|conflict|differ/.test(lower)) { name = 'compare_reports'; args = { left: Number(pair[1]), right: Number(pair[2]) }; }
+  else if (/graph|network|visuali[sz]e|map.*(evidence|source|report)/.test(lower)) { name = 'evidence_graph'; args = entity ? { entity_key: entity.entity_key } : {}; }
   else if (/disagree|conflict|differ|state change/.test(lower)) name = 'get_disagreements';
   else if (/check|task|verify|verification/.test(lower)) { name = 'get_field_checks'; args = entity ? { entity_key: entity.entity_key } : {}; }
   else if (/search|find|report|source|evidence/.test(lower) && !/source gap|source health/.test(lower)) { name = 'find_evidence'; args = { query: q }; }

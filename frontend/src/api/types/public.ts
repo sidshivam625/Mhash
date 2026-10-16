@@ -284,6 +284,7 @@ export type VoiceEvent =
   | { type: 'tool'; name: string; args: Record<string, unknown>; lines: string[]; widgets?: { type: string; data: unknown; evidence_ids: number[] }[] }
   | { type: 'turn' }
   | { type: 'interrupted' }
+  | { type: 'playback'; active: boolean }
   | { type: 'flag'; reasons: string[]; message: string }
   | { type: 'error'; message: string }
   | { type: 'closed' };

@@ -2,7 +2,7 @@
 // a single edit. `roles` only decides what is shown: the server enforces what each role may actually do.
 import {
   Activity, BookmarkCheck, ClipboardList, FileCheck2, History, Layers, LayoutDashboard, ListChecks, MapPin, PlusCircle,
-  MessageSquareText, Sparkles, TrendingDown, Upload, Workflow, type LucideIcon
+  MessageSquareText, Network, Sparkles, TrendingDown, Upload, Workflow, type LucideIcon
 } from 'lucide-react';
 import type { ViewerRole } from '@/state/SessionContext';
 
@@ -36,6 +36,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Analysis',
     items: [
       { path: '/assistant', label: 'Evidence assistant', icon: MessageSquareText, roles: ['analyst', 'responder'] },
+      { path: '/graph', label: 'Evidence network', icon: Network, roles: ['analyst', 'responder'] },
       { path: '/analysis', label: 'Analysis overview', icon: LayoutDashboard, roles: ['analyst'] },
       { path: '/evidence', label: 'Evidence explorer', icon: Layers, roles: ['analyst', 'responder'] },
       { path: '/insight', label: 'Evidence age', icon: TrendingDown, roles: ['analyst'] },

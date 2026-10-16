@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import type { AssistantWidget } from '@/api/assistantApi';
 import type { Card, ComparisonResponse, FieldCheck, SearchResponse, VerificationTask } from '@/api/types/workspace';
+import type { EvidenceGraph } from '@/api/types/graph';
+import { GraphCanvas } from './GraphCanvas';
 
 type GraphNode = { id: number; label: string; claim_id?: number | null; variable_key?: string | null; value?: string | number | null; observed_end?: string | null };
 type GraphEdge = { id: number; from: number; to: number; type: string; method: string; quality_status: string };
@@ -12,6 +14,11 @@ const time = (value: string | null | undefined) => {
 const value = (item: { value_text?: string | null; value_num?: number | null } | null | undefined) => item?.value_text ?? item?.value_num ?? 'unknown';
 
 export function WidgetRenderer({ widget, onAsk }: { widget: AssistantWidget; onAsk: (question: string, entityKey?: string) => void }) {
+  if (widget.type === 'evidence_graph') {
+    const data = widget.data as EvidenceGraph;
+    return <section className="assistant-widget" aria-label="Evidence network"><h3>Evidence network <small>as known {time(data.cutoff)}</small></h3>
+      <GraphCanvas graph={data} onAsk={onAsk} /><Link to="/graph">Open full network →</Link></section>;
+  }
   if (widget.type === 'place_picture') {
     const data = widget.data as { cutoff: string; cards: Card[] };
     return <section className="assistant-widget" aria-label="Place evidence picture"><h3>Place picture <small>as known {time(data.cutoff)}</small></h3>

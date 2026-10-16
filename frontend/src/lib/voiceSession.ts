@@ -44,6 +44,7 @@ export async function startVoiceSession(options: { incident: string; lang: strin
     for (const node of playing) { try { node.stop(); } catch { /* already ended */ } }
     playing.clear();
     playhead = 0;
+    onEvent({ type: 'playback', active: false });
   };
 
   function play(buffer: ArrayBuffer) {
@@ -58,7 +59,8 @@ export async function startVoiceSession(options: { incident: string; lang: strin
     node.start(playhead);
     playhead += audioBuffer.duration;
     playing.add(node);
-    node.onended = () => playing.delete(node);
+    onEvent({ type: 'playback', active: true });
+    node.onended = () => { playing.delete(node); if (!playing.size) onEvent({ type: 'playback', active: false }); };
   }
 
   function stop() {

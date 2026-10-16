@@ -160,13 +160,18 @@ export function createApp({workspace,features=null,insight=null,ai=null,cfg=null
         }
       }
 
-      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|assistant|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|tasks|tasks\/resolve|insight\/(?:heatmap|timeline|decay))$/);
+      const match=url.pathname.match(/^\/api\/incidents\/([a-z0-9_.:-]+)\/(overview|assistant|graph|evidence\/search|evidence\/related|evidence\/compare|observations|imports\/preview|imports\/([0-9a-f-]+)\/commit|reviews|sources|checks|tasks|tasks\/resolve|insight\/(?:heatmap|timeline|decay))$/);
       if(match) {
         const [,key,action,job]=match;
         if(req.method==='POST' && action==='assistant') {
           limit(req,'ai',rate.ai);
           const input=object(await body(req),['question','context','as_of'],['question']);
           return send(200,await staffAssistant.ask({key,user,question:input.question,context:input.context??{},asOf:input.as_of??null,ip:clientIp(req)}));
+        }
+        if(req.method==='GET' && action==='graph') {
+          limit(req,'evidence-read',rate.read);
+          for(const param of url.searchParams.keys()) if(!['entity','as_of'].includes(param)) fail('Unsupported query parameter.');
+          return send(200,await staffAssistant.evidenceGraph(key,String(url.searchParams.get('entity')??'').slice(0,127),user,url.searchParams.get('as_of')));
         }
         if(req.method==='GET' && action==='overview') {
           for(const param of url.searchParams.keys()) if(param!=='as_of') fail('Unsupported query parameter.');

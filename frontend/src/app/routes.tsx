@@ -14,6 +14,7 @@ import { SituationPage } from '@/features/public/SituationPage';
 import { UpdatesPage } from '@/features/public/UpdatesPage';
 import { PipelinePage } from '@/features/pipeline/PipelinePage';
 import { AssistantPage } from '@/features/assistant/AssistantPage';
+import { GraphExplorerPage } from '@/features/assistant/GraphExplorerPage';
 import { FieldTasksPage } from '@/features/responder/FieldTasksPage';
 import { SubmissionsPage } from '@/features/responder/SubmissionsPage';
 import { SubmitObservationPage } from '@/features/responder/SubmitObservationPage';
@@ -23,6 +24,7 @@ export const PAGES: Record<string, ReactElement> = {
   '/situation': <SituationPage />,
   '/pipeline': <PipelinePage />,
   '/assistant': <AssistantPage />,
+  '/graph': <GraphExplorerPage />,
   '/updates': <UpdatesPage />,
   '/areas': <AreasPage />,
   '/following': <FollowingPage />,
